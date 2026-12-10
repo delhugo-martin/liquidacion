@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { pool } from "../db.js";
-import { cerrarSesion, crearSesion, hashPassword, HASH_RELLENO, requiereSesion, SELECT_CUENTA, verificarPassword, type Cuenta } from "../auth.js";
+import { cerrarSesion, crearSesion, estaBloqueada, hashPassword, HASH_RELLENO, requiereSesion, responderBloqueada, SELECT_CUENTA, verificarPassword, type Cuenta } from "../auth.js";
 import { esquemas, validar, ErrorHttp } from "../validacion.js";
 
 export const rutasAuth = Router();
@@ -28,8 +28,8 @@ rutasAuth.post("/registro", limite, async (req, res) => {
     [d.email, d.nombre, hash],
   );
   if (!rows[0]) throw new ErrorHttp(409, "Ya existe una cuenta con ese email. Probá ingresar.");
-  const token = await crearSesion(rows[0].id);
-  res.status(201).json({ token, cuenta: await cuentaPorId(rows[0].id) });
+  // La cuenta queda sin activar: no se crea sesión hasta que un administrador registre el pago.
+  res.status(201).json({ pendiente: true });
 });
 
 rutasAuth.post("/login", limite, async (req, res) => {
@@ -41,8 +41,13 @@ rutasAuth.post("/login", limite, async (req, res) => {
   const u = rows[0];
   const ok = await verificarPassword(d.password, u?.password_hash ?? HASH_RELLENO);
   if (!u || !ok) throw new ErrorHttp(401, "El email o la contraseña no son correctos.");
+  const cuenta = await cuentaPorId(u.id);
+  if (estaBloqueada(cuenta)) {
+    responderBloqueada(res, cuenta);
+    return;
+  }
   const token = await crearSesion(u.id);
-  res.json({ token, cuenta: await cuentaPorId(u.id) });
+  res.json({ token, cuenta });
 });
 
 rutasAuth.post("/logout", async (req, res) => {

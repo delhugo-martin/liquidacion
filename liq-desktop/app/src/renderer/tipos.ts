@@ -5,7 +5,18 @@ export type Iva = "GRAVADO" | "NO GRAVADO";
 export interface Usuario {
   id: string; email: string; nombre: string;
   plan: string; planNombre: string; limiteProfesionales: number; profesionales: number;
+  admin: boolean;
+  /** Último día pagado (AAAA-MM-DD), o null si nunca se activó. */
+  pagadoHasta: string | null;
+  /** activa: al día · gracia: venció pero todavía puede usarla · pendiente: sin activar · vencida: bloqueada */
+  estado: EstadoCuenta;
+  /** Solo en gracia: días que le quedan antes de bloquearse. */
+  diasParaBloqueo: number | null;
 }
+export type EstadoCuenta = "activa" | "gracia" | "pendiente" | "vencida";
+/** Una cuenta, vista desde administración. */
+export interface CuentaAdmin extends Usuario { creado: string }
+export interface Plan { id: string; nombre: string; limiteProfesionales: number }
 export interface Profesional { id: string; nombre: string; matricula: string; cuit: string }
 export interface ObraSocial { id: string; nombre: string; cantidad: number }
 /** `monto` es siempre en pesos: el fijo, o cantidad × valor de la unidad. */

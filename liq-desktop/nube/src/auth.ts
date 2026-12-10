@@ -16,6 +16,13 @@ export interface Cuenta {
   planNombre: string;
   limiteProfesionales: number;
   profesionales: number;
+  admin: boolean;
+  /** Último día pagado (AAAA-MM-DD), o null si nunca se activó. */
+  pagadoHasta: string | null;
+  /** activa: al día · gracia: venció pero todavía puede usarla · pendiente: sin activar · vencida: bloqueada */
+  estado: "activa" | "gracia" | "pendiente" | "vencida";
+  /** Solo en gracia: cuántos días le quedan antes de bloquearse (7 el primer día de vencida, 1 el último). */
+  diasParaBloqueo: number | null;
 }
 
 declare module "express-serve-static-core" {
@@ -24,10 +31,38 @@ declare module "express-serve-static-core" {
   }
 }
 
+// "Hoy" en Argentina. config.zonaHoraria y config.diasDeGracia son constantes del código, no datos del usuario.
+const HOY = `(now() AT TIME ZONE '${config.zonaHoraria}')::date`;
+const GRACIA = Number(config.diasDeGracia);
+
 export const SELECT_CUENTA = `
   SELECT u.id, u.email, u.nombre, u.plan, p.nombre AS "planNombre",
-         p.limite_profesionales AS "limiteProfesionales", u.profesionales
+         p.limite_profesionales AS "limiteProfesionales", u.profesionales, u.admin,
+         to_char(u.pagado_hasta, 'YYYY-MM-DD') AS "pagadoHasta",
+         CASE WHEN u.admin THEN 'activa'
+              WHEN u.pagado_hasta IS NULL THEN 'pendiente'
+              WHEN ${HOY} <= u.pagado_hasta THEN 'activa'
+              WHEN ${HOY} <= u.pagado_hasta + ${GRACIA} THEN 'gracia'
+              ELSE 'vencida' END AS estado,
+         CASE WHEN NOT u.admin AND ${HOY} > u.pagado_hasta AND ${HOY} <= u.pagado_hasta + ${GRACIA}
+              THEN (u.pagado_hasta + ${GRACIA} + 1) - ${HOY} END AS "diasParaBloqueo"
     FROM usuarios u JOIN planes p ON p.id = u.plan`;
+
+// ---------- Cuentas bloqueadas ----------
+
+export const estaBloqueada = (c: Cuenta) => c.estado === "pendiente" || c.estado === "vencida";
+
+const fechaTexto = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+
+export function mensajeBloqueo(c: Cuenta) {
+  return c.estado === "pendiente"
+    ? "Tu cuenta todavía no está activa. Cuando confirmemos el pago vas a poder ingresar."
+    : `Tu cuenta está bloqueada porque el pago venció el ${fechaTexto(c.pagadoHasta!)}. Comunicate con nosotros para renovarla.`;
+}
+
+/** Respuesta para una cuenta bloqueada: la app la reconoce por `bloqueada` y vuelve a la pantalla de ingreso. */
+export const responderBloqueada = (res: Response, c: Cuenta) =>
+  res.status(403).json({ error: mensajeBloqueo(c), bloqueada: true });
 
 // ---------- Contraseñas (scrypt, sin dependencias nativas) ----------
 
@@ -92,6 +127,19 @@ export async function cargarCuenta(req: Request, _res: Response, next: NextFunct
 export function requiereSesion(req: Request, res: Response, next: NextFunction) {
   if (!req.cuenta) {
     res.status(401).json({ error: "Tu sesión expiró. Volvé a ingresar." });
+    return;
+  }
+  // Se revisa en cada pedido: si venció la gracia mientras la app estaba abierta, la próxima consulta la bloquea.
+  if (estaBloqueada(req.cuenta)) {
+    responderBloqueada(res, req.cuenta);
+    return;
+  }
+  next();
+}
+
+export function requiereAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.cuenta?.admin) {
+    res.status(403).json({ error: "Esta sección es solo para administradores." });
     return;
   }
   next();

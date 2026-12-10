@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type IpcMainInvokeEve
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { abrirBase, type Base } from "./base.js";
-import { Nube, type Cuenta } from "./nube.js";
+import { BLOQUEADA, Nube, type Cuenta } from "./nube.js";
 import { atender } from "./rutas.js";
 import { armarExportacion } from "./exportar.js";
 import { ErrorHttp, esquemas, validar } from "./validacion.js";
@@ -10,7 +10,7 @@ import { ErrorHttp, esquemas, validar } from "./validacion.js";
 // ---------- Configuración ----------
 
 /** Dirección de la nube de cuentas. Para desarrollo: LIQ_NUBE_URL=http://localhost:3100 */
-const NUBE_URL = (process.env.LIQ_NUBE_URL ?? "liquidacion-nube-production.up.railway.app").replace(/\/+$/, "");
+const NUBE_URL = (process.env.LIQ_NUBE_URL ?? "https://liquidacion-nube-production.up.railway.app").replace(/\/+$/, "");
 const DEV_URL = app.isPackaged ? undefined : process.env.LIQ_DEV_URL; // servidor de Vite en `npm run dev`
 
 // La contraseña viaja a la nube: en la app instalada solo se permite HTTPS.
@@ -43,17 +43,20 @@ function cerrarCuenta() {
   cuenta = null;
 }
 
+/** La sesión ya no sirve: venció (401) o la cuenta quedó bloqueada (sin activar o pago vencido). */
+const sinAcceso = (err: unknown) => [401, BLOQUEADA].includes((err as ErrorHttp).status);
+
 async function atenderAuth(metodo: string, ruta: string, cuerpo: unknown) {
   if (metodo === "GET" && ruta === "/auth/yo") {
     try { return abrirCuenta(await nube.yo()); }
-    catch (err) { if ((err as ErrorHttp).status === 401) cerrarCuenta(); throw err; }
+    catch (err) { if (sinAcceso(err)) cerrarCuenta(); throw err; }
   }
   if (metodo === "POST" && ruta === "/auth/login") {
     const d = validar(esquemas.login, cuerpo);
     return abrirCuenta(await nube.ingresar(d.email, d.password));
   }
   if (metodo === "POST" && ruta === "/auth/registro") {
-    return abrirCuenta(await nube.registrarse(validar(esquemas.registro, cuerpo)));
+    return nube.registrarse(validar(esquemas.registro, cuerpo)); // queda sin activar: no abre la cuenta
   }
   if (metodo === "POST" && ruta === "/auth/logout") {
     await nube.salir();
@@ -84,7 +87,14 @@ ipcMain.handle("liq:pedir", (e, metodo: unknown, ruta: unknown, cuerpo: unknown)
   if (!deLaApp(e) || typeof metodo !== "string" || typeof ruta !== "string") throw new ErrorHttp(403, "Pedido no permitido.");
   if (ruta.startsWith("/auth/")) return atenderAuth(metodo, ruta, cuerpo);
   if (!base || !cuenta) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
-  return atender(base, nube, metodo, ruta, cuerpo);
+  if (ruta.startsWith("/admin/")) {
+    if (!cuenta.admin) throw new ErrorHttp(403, "Esta sección es solo para administradores.");
+    try { return await nube.administrar(metodo, ruta, cuerpo); }
+    catch (err) { if (sinAcceso(err)) cerrarCuenta(); throw err; }
+  }
+  // Agregar o borrar un profesional consulta a la nube: si la cuenta quedó bloqueada, se cierra.
+  try { return await atender(base, nube, metodo, ruta, cuerpo); }
+  catch (err) { if (sinAcceso(err)) cerrarCuenta(); throw err; }
 }));
 
 ipcMain.handle("liq:exportar", (e, osId: unknown, query: unknown, formato: unknown) => responder(async () => {
@@ -107,7 +117,11 @@ setInterval(async () => {
   if (!cuenta) return;
   try { abrirCuenta(await nube.yo()); }
   catch (err) {
-    if ((err as ErrorHttp).status === 401) { cerrarCuenta(); ventana?.webContents.send("liq:sesion-expirada"); }
+    if (sinAcceso(err)) {
+      cerrarCuenta();
+      const status = (err as ErrorHttp).status;
+      ventana?.webContents.send("liq:sesion-expirada", status === BLOQUEADA ? (err as Error).message : "Tu sesión expiró. Volvé a ingresar.");
+    }
   }
 }, 10 * 60 * 1000).unref();
 

@@ -166,3 +166,26 @@ td.vacio { padding: 22px 16px; color: var(--tenue); text-align: center; white-sp
 @media (max-width: 720px) { .grilla-unidades { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grilla-unidades .acciones-form { grid-column: 1 / -1; } }
 .campo.formato-archivo { width: 140px; }
 .cuenta .plan { font-size: 12px; color: var(--tenue); }
+
+/* Ingreso: cuenta creada, pendiente de activación */
+.texto-tarjeta { margin: 0; font-size: 14px; line-height: 1.55; }
+
+/* Cartel de pago vencido (semana de gracia) */
+.cartel-pago { padding: 12px 16px; border-radius: 10px; background: var(--alerta-suave); color: var(--texto);
+  border: 1px solid color-mix(in srgb, var(--alerta) 35%, transparent); font-size: 14px; }
+.cartel-pago strong { color: var(--alerta); }
+
+/* Administración de cuentas */
+.barra-admin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.barra-admin .buscar { width: 240px; }
+.segmentado .contador { font: 500 11px var(--f-num); margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  background: var(--superficie-2); color: var(--tenue); }
+.segmentado button[aria-pressed="true"] .contador { background: color-mix(in srgb, var(--acento-tinta) 25%, transparent); color: inherit; }
+.celda-cuenta { white-space: normal; min-width: 220px; }
+.celda-cuenta .tenue { font-size: 12px; }
+.celda-cuenta .pill { margin-left: 8px; vertical-align: 1px; }
+.pill.mal { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
+.pill.neutro { background: var(--superficie-2); color: var(--tenue); }
+td.excedido { color: var(--peligro); font-weight: 600; }
+.editar-pago { display: flex; gap: 8px; align-items: center; }
+.editar-pago .campo-fecha { width: 150px; }

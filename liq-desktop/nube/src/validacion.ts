@@ -26,6 +26,14 @@ export const esquemas = {
     cantidad: z.number().int().min(0).max(10_000),
   }),
   id: z.string().uuid("Identificador inválido."),
+  /** Lo que el administrador cambia de una cuenta: plan y hasta cuándo pagó (null = desactivar). */
+  cuentaAdmin: z.object({
+    plan: z.string().trim().min(1, "Falta el plan.").max(40),
+    pagadoHasta: z.string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha tiene que tener formato AAAA-MM-DD.")
+      .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "La fecha no es válida.")
+      .nullable(),
+  }),
 };
 
 export function validar<T extends z.ZodTypeAny>(esquema: T, datos: unknown): z.infer<T> {

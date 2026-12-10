@@ -11,16 +11,22 @@ export function Ingreso({ onIngreso }: { onIngreso: (u: Usuario) => void }) {
   const [acepta, setAcepta] = useState(false);
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [creada, setCreada] = useState(false);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setEnviando(true);
     try {
-      const u = modo === "ingresar"
-        ? await api.ingresar(email, password)
-        : await api.registrarse({ email, nombre, password, aceptaTerminos: acepta });
-      onIngreso(u);
+      if (modo === "ingresar") {
+        onIngreso(await api.ingresar(email, password));
+      } else {
+        // La cuenta nueva queda pendiente de activación: no entra hasta que se registre el pago.
+        await api.registrarse({ email, nombre, password, aceptaTerminos: acepta });
+        setCreada(true);
+        setModo("ingresar");
+        setPassword("");
+      }
     } catch (err) {
       setError(mensajeDe(err));
     } finally {
@@ -29,6 +35,22 @@ export function Ingreso({ onIngreso }: { onIngreso: (u: Usuario) => void }) {
   };
 
   const registro = modo === "registrarse";
+
+  if (creada) {
+    return (
+      <main className="ingreso">
+        <div className="tarjeta">
+          <div className="eyebrow">Facturación por obra social</div>
+          <h1>¡Cuenta creada!</h1>
+          <p className="texto-tarjeta">
+            Tu cuenta <strong>{email}</strong> queda <strong>pendiente de activación</strong>. Cuando confirmemos el pago te
+            vamos a avisar, y ahí vas a poder ingresar con tu email y contraseña.
+          </p>
+          <button className="btn primario" onClick={() => setCreada(false)}>Volver al ingreso</button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="ingreso">

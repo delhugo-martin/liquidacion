@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, onSesionExpirada } from "./api";
+import { api, BLOQUEADA, onSesionExpirada } from "./api";
 import type { Usuario } from "./tipos";
 import { Ingreso } from "./Ingreso";
 import { Facturacion } from "./Facturacion";
@@ -11,14 +11,15 @@ export function App() {
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined);
 
   useEffect(() => {
-    onSesionExpirada(() => {
+    onSesionExpirada((mensaje) => {
       setUsuario(null);
-      avisar("Tu sesión expiró. Volvé a ingresar.");
+      avisar(mensaje);
     });
     // Siempre se valida la cuenta contra la nube: sin internet no se puede entrar.
     api.yo().then(setUsuario, (err) => {
       setUsuario(null);
-      if (err?.status === 0) avisar(err.message);
+      // Sin internet, o la cuenta quedó bloqueada desde la última vez: se muestra el motivo.
+      if (err?.status === 0 || err?.status === BLOQUEADA) avisar(err.message);
     });
   }, []);
 

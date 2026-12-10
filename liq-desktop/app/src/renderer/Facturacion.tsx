@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CampoFecha } from "./componentes/CampoFecha";
 import { api } from "./api";
 import type { Afiliado, Arancel, Unidad, ObraSocial, Periodo, Prestacion, Profesional, Usuario } from "./tipos";
-import { avisar, isoATexto, mensajeDe, pesos } from "./formato";
+import { avisar, fechaCorta, isoATexto, mensajeDe, pesos } from "./formato";
 import { Profesionales } from "./componentes/Profesionales";
 import { ObrasSociales } from "./componentes/ObrasSociales";
 import { FormPrestacion } from "./componentes/FormPrestacion";
 import { TablaPrestaciones } from "./componentes/TablaPrestaciones";
 import { Aranceles } from "./componentes/Aranceles";
+import { Administracion } from "./componentes/Administracion";
 
 /** Lee y guarda en el navegador preferencias simples (último profesional, período). */
 const recordar = {
@@ -19,6 +20,7 @@ export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: (
   const [profesionales, setProfesionales] = useState<Profesional[] | null>(null);
   const [profId, setProfId] = useState(recordar.leer("profesional"));
   const [verProfesionales, setVerProfesionales] = useState(false);
+  const [verAdmin, setVerAdmin] = useState(false);
 
   const [obras, setObras] = useState<ObraSocial[]>([]);
   const [osId, setOsId] = useState("");
@@ -124,11 +126,28 @@ export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: (
           <span className="plan" title="Profesionales que permite tu plan">
             Plan {usuario.planNombre} · hasta {usuario.limiteProfesionales} {usuario.limiteProfesionales === 1 ? "profesional" : "profesionales"}
           </span>
+          {usuario.admin && (
+            <button className={`btn${verAdmin ? " primario" : ""}`} onClick={() => setVerAdmin((v) => !v)}>
+              {verAdmin ? "Volver a facturación" : "Administrar cuentas"}
+            </button>
+          )}
           <button className="btn fantasma" onClick={onSalir}>Salir</button>
         </div>
       </header>
 
-      {profesionales === null ? (
+      {usuario.estado === "gracia" && usuario.diasParaBloqueo !== null && (
+        <div className="cartel-pago" role="alert">
+          <strong>Tu suscripción venció el {fechaCorta(usuario.pagadoHasta!)}.</strong>{" "}
+          {usuario.diasParaBloqueo === 1
+            ? "Hoy es el último día para abonar: mañana la cuenta se bloquea."
+            : `Te quedan ${usuario.diasParaBloqueo} días para abonar antes de que la cuenta se bloquee.`}{" "}
+          Tus datos no se pierden: siguen guardados en esta PC.
+        </div>
+      )}
+
+      {verAdmin && usuario.admin ? (
+        <Administracion miId={usuario.id} />
+      ) : profesionales === null ? (
         <div className="cargando">Cargando…</div>
       ) : profesionales.length === 0 || verProfesionales ? (
         <Profesionales

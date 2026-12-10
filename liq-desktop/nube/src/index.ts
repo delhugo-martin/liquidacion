@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { cargarCuenta, limpiarSesionesPeriodicamente, requiereSesion } from "./auth.js";
 import { rutasAuth } from "./rutas/auth.js";
 import { rutasCuenta } from "./rutas/cuenta.js";
+import { rutasAdmin } from "./rutas/admin.js";
 import { ErrorHttp } from "./validacion.js";
 
 // Nube de la versión escritorio: solo cuentas, planes y cantidad de profesionales.
@@ -18,6 +19,7 @@ const api = express.Router();
 api.use((_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 api.use(cargarCuenta);
 api.use("/auth", rutasAuth);
+api.use("/admin", requiereSesion, rutasAdmin);
 api.use(requiereSesion, rutasCuenta);
 api.use((_req, res) => { res.status(404).json({ error: "Ruta inexistente." }); });
 app.use("/api", api);

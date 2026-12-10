@@ -1,4 +1,4 @@
-import type { Afiliado, Arancel, ObraSocial, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
+import type { Afiliado, Arancel, CuentaAdmin, ObraSocial, Plan, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
 
 /** Un arancel con monto fijo, o con cantidad de una unidad. */
 export type DatosArancel = { tipo: Tipo; codigo: string; nombre: string } &
@@ -8,9 +8,14 @@ export class ErrorApi extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-/** Se llama cuando el servidor responde 401 (sesión vencida). App lo usa para volver al ingreso. */
-let alExpirar: () => void = () => {};
-export const onSesionExpirada = (fn: () => void) => { alExpirar = fn; };
+/**
+ * Se llama cuando la sesión deja de servir: venció (401) o la cuenta quedó bloqueada (423: sin activar o pago vencido).
+ * App lo usa para volver al ingreso mostrando el motivo.
+ */
+let alExpirar: (mensaje: string) => void = () => {};
+export const onSesionExpirada = (fn: (mensaje: string) => void) => { alExpirar = fn; };
+/** Código que usa la app para "cuenta bloqueada". */
+export const BLOQUEADA = 423;
 
 // Versión escritorio: en vez de pedirle a un servidor web, la interfaz le pide a la app (proceso principal de
 // Electron), que guarda los datos en la PC y consulta la nube solo para la cuenta. Las rutas son las mismas que en liq-web.
@@ -20,16 +25,16 @@ declare global {
     liq: {
       pedir: (metodo: string, ruta: string, cuerpo?: unknown) => Promise<Respuesta>;
       exportar: (osId: string, query: Record<string, string>, formato: "csv" | "xlsx") => Promise<Respuesta>;
-      alExpirarSesion: (fn: () => void) => void;
+      alExpirarSesion: (fn: (mensaje: string) => void) => void;
     };
   }
 }
 
-window.liq.alExpirarSesion(() => alExpirar());
+window.liq.alExpirarSesion((mensaje) => alExpirar(mensaje));
 
 function desenvolver<T>(r: Respuesta, ruta: string): T {
   if (r.ok) return r.datos as T;
-  if (r.status === 401 && !ruta.startsWith("/auth/")) alExpirar();
+  if ((r.status === 401 || r.status === BLOQUEADA) && !ruta.startsWith("/auth/")) alExpirar(r.error);
   throw new ErrorApi(r.status, r.error);
 }
 
@@ -48,9 +53,16 @@ const qs = (p: Periodo) => {
 export const api = {
   yo: () => pedir<Usuario>("GET", "/auth/yo"),
   ingresar: (email: string, password: string) => pedir<Usuario>("POST", "/auth/login", { email, password }),
+  /** Crea la cuenta; queda pendiente de activación (no inicia sesión). */
   registrarse: (d: { email: string; nombre: string; password: string; aceptaTerminos: boolean }) =>
-    pedir<Usuario>("POST", "/auth/registro", d),
+    pedir<{ pendiente: true }>("POST", "/auth/registro", d),
   salir: () => pedir<void>("POST", "/auth/logout"),
+
+  // Administración (solo cuentas administradoras; lo verifica la nube)
+  cuentasAdmin: () => pedir<CuentaAdmin[]>("GET", "/admin/cuentas"),
+  planesAdmin: () => pedir<Plan[]>("GET", "/admin/planes"),
+  guardarCuentaAdmin: (id: string, d: { plan: string; pagadoHasta: string | null }) =>
+    pedir<CuentaAdmin>("PUT", `/admin/cuentas/${id}`, d),
 
   profesionales: () => pedir<Profesional[]>("GET", "/profesionales"),
   crearProfesional: (d: Omit<Profesional, "id">) => pedir<Profesional>("POST", "/profesionales", d),

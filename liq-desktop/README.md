@@ -16,6 +16,8 @@ liq-desktop/
   - Windows: `%APPDATA%\Liquidación\datos\<id de la cuenta>.sqlite`
   - Linux: `~/.config/Liquidación/datos/<id de la cuenta>.sqlite`
 - **Planes**: antes de agregar un profesional, la app le pregunta a la nube si el plan lo permite. Al borrar uno, le avisa la cantidad nueva. Los planes están en la tabla `planes` de la nube (por ahora: Prueba = 1, Básico = 3, Profesional = 10). Para cambiar el plan de una cuenta: `UPDATE usuarios SET plan = 'basico' WHERE email = '...'`.
+- **Cuentas nuevas y pagos**: quien crea una cuenta desde la app **no puede entrar hasta que la actives**. Al activarla elegís el plan y hasta qué día pagó. Cuando vence, puede seguir usándola **7 días más** con un cartel que le avisa cuántos días le quedan; después la cuenta se bloquea (sus datos no se tocan: están en su PC). Cuando vuelve a pagar, le cargás la fecha nueva y vuelve a entrar.
+- **Administración**: si ingresás con una cuenta administradora aparece el botón **"Administrar cuentas"**, con la lista de cuentas (primero las que hay que atender: sin activar, vencidas y bloqueadas), y desde ahí activás, registrás pagos (+1 mes), cambiás el plan o desactivás. Las cuentas administradoras nunca se bloquean.
 - **Exportar**: arma el Excel o CSV y abre "Guardar como".
 - **Auditoría**: cada alta, cambio o baja de prestaciones, aranceles y unidades queda en la tabla `auditoria` de la base local, que no se puede modificar ni borrar.
 
@@ -38,6 +40,16 @@ cd app
 npm install
 npm run dev                 # abre la ventana; se recarga sola al guardar cambios de la interfaz
 ```
+
+### Hacerte administrador
+
+Creá tu cuenta desde la app como cualquier usuario y después, una sola vez, marcala como administradora desde la consola de la base (en Railway: servicio Postgres → pestaña "Data" o "Query", o `railway connect postgres`):
+
+```sql
+UPDATE usuarios SET admin = true WHERE lower(email) = 'tu@email.com';
+```
+
+Volvé a ingresar y aparece "Administrar cuentas".
 
 Para crear la base de la nube (como administrador de Postgres):
 

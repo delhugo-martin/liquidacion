@@ -15,7 +15,14 @@ export interface Cuenta {
   planNombre: string;
   limiteProfesionales: number;
   profesionales: number;
+  admin: boolean;
+  pagadoHasta: string | null;
+  estado: "activa" | "gracia" | "pendiente" | "vencida";
+  diasParaBloqueo: number | null;
 }
+
+/** Código que usa la app para "cuenta bloqueada" (sin activar o con el pago vencido): vuelve al ingreso con el motivo. */
+export const BLOQUEADA = 423;
 
 export class Nube {
   private token: string | null = null;
@@ -67,9 +74,14 @@ export class Nube {
       throw new ErrorHttp(0, "No hay conexión con el servidor de cuentas. Revisá tu internet: la aplicación lo necesita para ingresar.");
     }
     if (res.status === 204) return undefined as T;
-    const datos = await res.json().catch(() => ({})) as { error?: string };
+    const datos = await res.json().catch(() => ({})) as { error?: string; bloqueada?: boolean };
+    const mensaje = datos.error ?? "Ocurrió un error inesperado en el servidor de cuentas.";
+    if (res.status === 403 && datos.bloqueada) {
+      this.olvidarSesion();
+      throw new ErrorHttp(BLOQUEADA, mensaje);
+    }
     if (res.status === 401 && !ruta.startsWith("/auth/login")) this.olvidarSesion();
-    if (!res.ok) throw new ErrorHttp(res.status, datos.error ?? "Ocurrió un error inesperado en el servidor de cuentas.");
+    if (!res.ok) throw new ErrorHttp(res.status, mensaje);
     return datos as T;
   }
 
@@ -79,10 +91,10 @@ export class Nube {
     return r.cuenta;
   }
 
-  async registrarse(d: { email: string; nombre: string; password: string; aceptaTerminos: boolean }): Promise<Cuenta> {
-    const r = await this.pedir<{ token: string; cuenta: Cuenta }>("POST", "/auth/registro", d);
-    this.guardarSesion(r.token);
-    return r.cuenta;
+  /** Crea la cuenta. Queda sin activar: no inicia sesión hasta que un administrador registre el pago. */
+  async registrarse(d: { email: string; nombre: string; password: string; aceptaTerminos: boolean }): Promise<{ pendiente: true }> {
+    await this.pedir("POST", "/auth/registro", d);
+    return { pendiente: true };
   }
 
   /** Verifica la sesión guardada contra la nube. Sin internet, falla. */
@@ -94,6 +106,14 @@ export class Nube {
   async salir() {
     if (this.token) await this.pedir("POST", "/auth/logout").catch(() => {});
     this.olvidarSesion();
+  }
+
+  /** Administración de cuentas: se reenvía tal cual a la nube, que verifica que la cuenta sea administradora. */
+  administrar(metodo: string, ruta: string, cuerpo?: unknown) {
+    if (!["GET", "PUT"].includes(metodo) || !/^\/admin\/[a-z]+(\/[0-9a-f-]{36})?$/.test(ruta)) {
+      throw new ErrorHttp(404, "Ruta inexistente.");
+    }
+    return this.pedir<unknown>(metodo, ruta, cuerpo);
   }
 
   /** Informa la cantidad de profesionales. Si supera el límite del plan, la nube lo rechaza (403). */
