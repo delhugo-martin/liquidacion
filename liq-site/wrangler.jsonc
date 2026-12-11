@@ -1,0 +1,11 @@
+// Configuración del Worker de Cloudflare que publica el sitio de presentación.
+// Cloudflare corre `npm run build` (genera dist/) y después `npx wrangler deploy`,
+// que sube SOLO lo que hay en dist/: el sitio compilado, no el código fuente.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "liquidacion",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
