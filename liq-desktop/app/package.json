@@ -48,7 +48,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "Liquidacion-Setup-${version}.${ext}"
+      "artifactName": "Liquidacion-Setup.${ext}"
     },
     "linux": {
       "target": "AppImage",

@@ -63,7 +63,7 @@ CREATE DATABASE liquidacion_nube OWNER liquidacion_nube;
 ## Armar el instalador
 
 1. En `app/src/main/index.ts`, poner en `NUBE_URL` la dirección real de la nube (tiene que ser `https://`; la app instalada no acepta otra cosa).
-2. Windows: `npm run dist:win` **en una PC con Windows** (desde Linux hace falta Wine). Queda en `app/release/Liquidacion-Setup-x.y.z.exe`.
+2. Windows: `npm run dist:win` **en una PC con Windows** (desde Linux hace falta Wine). Queda en `app/release/Liquidacion-Setup.exe` (siempre con el mismo nombre, así el botón del sitio no cambia).
 3. Linux: `npm run dist:linux` (AppImage).
 
 ## Actualizaciones automáticas
@@ -76,7 +76,7 @@ La app instalada se fija al abrir y cada 4 horas si hay una versión nueva publi
 2. `npm run dist:win`.
 3. En GitHub, en el repo `liquidacion-releases` → **Releases** → **Draft a new release**:
    - Tag: `v0.1.1` (el mismo número, con `v` adelante).
-   - Subí estos 3 archivos de `app/release/`: `Liquidacion-Setup-0.1.1.exe`, `Liquidacion-Setup-0.1.1.exe.blockmap` y `latest.yml`.
+   - Subí estos 3 archivos de `app/release/`: `Liquidacion-Setup.exe`, `Liquidacion-Setup.exe.blockmap` y `latest.yml`.
    - **Publish release** (no la marques como "pre-release": las apps no la ven).
 
 En unas horas todas las apps abiertas la bajan solas. Si algo salió mal, borrá esa release y publicá otra con un número más alto (no se puede volver a una versión más baja).

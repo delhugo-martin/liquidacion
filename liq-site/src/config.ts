@@ -12,7 +12,7 @@ export const EMAIL = "delhugomartin@gmail.com";
  * Página de descarga: la última versión publicada en GitHub Releases (la misma de donde se actualiza la app),
  * así no hay que tocar el sitio en cada versión nueva.
  */
-export const DESCARGA_WINDOWS = "https://github.com/delhugo-martin/liquidacion-releases/releases/latest";
+export const DESCARGA_WINDOWS = "https://github.com/delhugo-martin/liquidacion-releases/releases/latest/download/Liquidacion-Setup.exe";
 
 /**
  * Términos y privacidad: mientras sea false, las páginas legales muestran el aviso de BORRADOR.
