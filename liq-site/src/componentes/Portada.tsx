@@ -1,8 +1,7 @@
-import { DESCARGA_WINDOWS, PLANES } from "../config";
+import { DESCARGA_WINDOWS, PLAN_PRUEBA } from "../config";
 import { Icono } from "./Icono";
 
 export function Portada() {
-  const prueba = PLANES.find((p) => p.precioMensual === null);
   return (
     <section className="portada">
       <div className="envoltura">
@@ -14,14 +13,14 @@ export function Portada() {
             Excel con un clic. Los datos de los pacientes quedan en tu computadora, no en internet.
           </p>
           <div className="acciones" id="descargar">
-            <a className="btn primario" href={DESCARGA_WINDOWS} download>
+            <a className="btn primario" href={DESCARGA_WINDOWS} target="_blank" rel="noopener noreferrer">
               <Icono nombre="descargar" />
               Descargar para Windows
             </a>
             <a className="btn secundario" href="#contacto">Hablar con nosotros</a>
           </div>
           <p className="nota-accion">
-            {prueba && `Gratis para probar con ${prueba.profesionales === 1 ? "un profesional" : `${prueba.profesionales} profesionales`}. `}
+            {PLAN_PRUEBA && `Probá gratis el plan ${PLAN_PRUEBA.nombre}, hasta ${PLAN_PRUEBA.profesionales} profesionales. `}
             Windows 10 u 11.
           </p>
         </div>

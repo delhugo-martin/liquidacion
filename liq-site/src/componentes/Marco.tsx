@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icono } from "./Icono";
+import { LEGALES_REVISADOS } from "../config";
 
 /** Encabezado fijo arriba. En la página de inicio muestra las secciones; en las legales, "Volver al inicio". */
 export function Barra({ inicio = false }: { inicio?: boolean }) {
@@ -49,10 +50,12 @@ export function PaginaLegal({ titulo, children }: { titulo: string; children: Re
     <>
       <Barra />
       <main className="legal">
-        <p className="borrador">
-          <strong>BORRADOR.</strong> Este texto es un punto de partida y tiene que revisarlo un abogado antes de
-          publicar el sitio. Completá lo que está entre corchetes.
-        </p>
+        {!LEGALES_REVISADOS && (
+          <p className="borrador">
+            <strong>BORRADOR.</strong> Este texto es un punto de partida y tiene que revisarlo un abogado antes de
+            publicar el sitio. Completá lo que está entre corchetes.
+          </p>
+        )}
         <h1>{titulo}</h1>
         <p className="actualizado">Última actualización: [FECHA]</p>
         {children}

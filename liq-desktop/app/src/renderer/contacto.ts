@@ -4,8 +4,8 @@
  */
 export const CONTACTO = {
   /** Número para WhatsApp con código de país y sin espacios ni signos, ej. "5493811234567". */
-  whatsapp: "",
-  email: "",
+  whatsapp: "5493543650090",
+  email: "delhugomartin@gmail.com",
 };
 
 export const enlaceWhatsApp = (texto: string) =>

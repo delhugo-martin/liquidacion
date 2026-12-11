@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { enlaceEmail, enlaceWhatsApp, PLANES, pesos } from "../config";
+import { DESCARGA_WINDOWS, enlaceEmail, enlaceWhatsApp, PLAN_PRUEBA, PLANES, pesos } from "../config";
 import { Icono, type NombreIcono } from "./Icono";
 
 function Encabezado({ titulo, children }: { titulo: string; children?: ReactNode }) {
@@ -83,8 +83,9 @@ export function TusDatos() {
           ]} />
         </div>
         <p className="aclaracion">
-          <strong>Importante:</strong> como los datos están solo en tu PC, hacé copias de seguridad. Si se rompe el disco,
-          nosotros no tenemos una copia para devolverte. Si necesitás ayuda para armarlas, escribinos.
+          <strong>Importante:</strong> como los datos están solo en tu PC, guardá copias de seguridad con el botón
+          "Copia de seguridad" de la aplicación (te lo recuerda cada semana). Si se rompe el disco, nosotros no tenemos
+          una copia para devolverte.
         </p>
       </div>
     </section>
@@ -94,10 +95,9 @@ export function TusDatos() {
 // ---------- Cómo empezar ----------
 
 export function Pasos() {
-  const prueba = PLANES.find((p) => p.precioMensual === null);
   const pasos = [
-    ["Descargá e instalá", 'Bajá el instalador para Windows y seguí los pasos. Si Windows avisa "Editor desconocido", tocá "Más información" y "Ejecutar de todas formas".'],
-    ["Creá tu cuenta", `Con tu nombre, email y una contraseña. Arrancás con el plan de prueba, gratis, para ${prueba?.profesionales === 1 ? "un profesional" : `${prueba?.profesionales ?? 1} profesionales`}.`],
+    ["Descargá e instalá", 'En la página de descarga, bajá el archivo "Liquidacion-Setup" que termina en .exe y seguí los pasos. Si Windows avisa "Editor desconocido", tocá "Más información" y "Ejecutar de todas formas".'],
+    ["Creá tu cuenta", `Con tu nombre, email y una contraseña, y escribinos: te la activamos${PLAN_PRUEBA ? ` con el plan ${PLAN_PRUEBA.nombre} gratis para que lo pruebes` : ""}. Después pagás solo si te sirve.`],
     ["Cargá y exportá", "Agregá el médico, sus obras sociales y aranceles. Después cargá las prestaciones del mes y exportá la planilla."],
   ];
   return (
@@ -124,10 +124,11 @@ export function Planes() {
         </Encabezado>
         <div className="planes">
           {PLANES.map((p) => {
-            const gratis = p.precioMensual === null;
             const items = [
               p.profesionales === 1 ? "1 profesional" : `Hasta ${p.profesionales} profesionales`,
-              ...(gratis ? ["Obras sociales y prestaciones sin límite", "Exportación a Excel y CSV"] : ["Todas las funciones", "Ayuda por WhatsApp"]),
+              "Obras sociales y prestaciones sin límite",
+              "Exportación a Excel y CSV",
+              "Ayuda por WhatsApp",
             ];
             return (
               <article className={`plan${p.destacado ? " destacado" : ""}`} key={p.nombre}>
@@ -135,12 +136,17 @@ export function Planes() {
                 <h3>{p.nombre}</h3>
                 <p className="para">{p.para}</p>
                 <div className="precio">
-                  {gratis ? <span className="gratis">Gratis</span> : <><span className="num">{pesos(p.precioMensual!)}</span><span className="periodo">por mes</span></>}
+                  <span className="num">{pesos(p.precioMensual)}</span><span className="periodo">por mes</span>
                 </div>
+                {p.pruebaGratis && <p className="prueba-gratis">Probalo gratis antes de pagar</p>}
                 <ul>{items.map((i) => <li key={i}><Icono nombre="tilde" grosor={2.4} />{i}</li>)}</ul>
-                <a className={`btn ${p.destacado ? "primario" : "secundario"}`} href={gratis ? "#descargar" : "#contacto"}>
-                  {gratis ? "Descargar" : "Quiero este plan"}
-                </a>
+                {p.pruebaGratis ? (
+                  <a className={`btn ${p.destacado ? "primario" : "secundario"}`} href={DESCARGA_WINDOWS} target="_blank" rel="noopener noreferrer">
+                    Descargar y probar gratis
+                  </a>
+                ) : (
+                  <a className={`btn ${p.destacado ? "primario" : "secundario"}`} href="#contacto">Quiero este plan</a>
+                )}
               </article>
             );
           })}
@@ -163,7 +169,7 @@ const PREGUNTAS: [string, string][] = [
   ["¿En qué computadoras funciona?",
     "En Windows 10 y 11. Si usás Linux, consultanos. Por ahora no hay versión para Mac."],
   ["¿Y si cambio de computadora?",
-    "Instalás la aplicación en la nueva, entrás con tu cuenta y copiás el archivo de datos desde la anterior. Si querés, te ayudamos a hacerlo."],
+    "En la computadora vieja guardás una copia de seguridad desde la aplicación (botón \"Copia de seguridad\"). En la nueva instalás la aplicación, entrás con tu cuenta y restaurás esa copia. Si querés, te ayudamos a hacerlo."],
   ['¿Por qué Windows dice "Editor desconocido" al instalar?',
     'Es un aviso que Windows muestra con los programas que todavía no tienen certificado de firma. Tocá "Más información" y después "Ejecutar de todas formas".'],
   ["¿Puedo seguir usando mis planillas de Excel?",
@@ -192,7 +198,7 @@ export function Contacto() {
         <div className="contacto">
           <div>
             <h2>¿Querés verla funcionando o tenés dudas?</h2>
-            <p>Escribinos y te la mostramos, te ayudamos a cargar tus aranceles o te pasamos a un plan pago.</p>
+            <p>Escribinos y te la mostramos, te ayudamos a cargar tus aranceles o te activamos la cuenta.</p>
           </div>
           <div className="acciones">
             <a className="btn primario" href={enlaceWhatsApp()} target="_blank" rel="noopener noreferrer">
