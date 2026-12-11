@@ -3,12 +3,16 @@ import { api, BLOQUEADA, onSesionExpirada } from "./api";
 import type { Usuario } from "./tipos";
 import { Ingreso } from "./Ingreso";
 import { Facturacion } from "./Facturacion";
+import { CambiarClave } from "./CambiarClave";
 import { Aviso } from "./componentes/Aviso";
+import { Actualizacion } from "./componentes/Actualizacion";
 import { avisar } from "./formato";
 
 export function App() {
   // undefined = todavía no sabemos; null = sin sesión
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined);
+  // Cambia al restaurar una copia de seguridad: vuelve a armar la pantalla para que cargue los datos nuevos.
+  const [generacion, setGeneracion] = useState(0);
 
   useEffect(() => {
     onSesionExpirada((mensaje) => {
@@ -34,9 +38,18 @@ export function App() {
         <div className="cargando">Cargando…</div>
       ) : usuario === null ? (
         <Ingreso onIngreso={setUsuario} />
+      ) : usuario.debeCambiarClave ? (
+        <main className="ingreso">
+          <CambiarClave usuario={usuario} obligatoria onListo={setUsuario} onCancelar={salir} />
+        </main>
       ) : (
-        <Facturacion usuario={usuario} onSalir={salir} />
+        <Facturacion key={generacion} usuario={usuario} onSalir={salir} onCuenta={setUsuario}
+          onDatosReemplazados={() => {
+            setGeneracion((g) => g + 1);
+            api.yo().then(setUsuario, () => {});
+          }} />
       )}
+      <Actualizacion />
       <Aviso />
     </>
   );

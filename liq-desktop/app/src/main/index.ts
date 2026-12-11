@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from "electron";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { abrirBase, type Base } from "./base.js";
+import { abrirBase, archivoBase, type Base } from "./base.js";
+import { estadoActualizacion, iniciarActualizaciones, instalarAhora } from "./actualizaciones.js";
+import { EXTENSION, estadoCopia, guardarCopia, leerCopia, reemplazarBase } from "./copia.js";
 import { BLOQUEADA, Nube, type Cuenta } from "./nube.js";
 import { atender } from "./rutas.js";
 import { armarExportacion } from "./exportar.js";
@@ -28,10 +30,12 @@ let cuenta: Cuenta | null = null;
 
 // ---------- Sesión: la nube dice quién es, la base local se abre con su id ----------
 
+const carpetaDatos = () => path.join(app.getPath("userData"), "datos");
+
 function abrirCuenta(c: Cuenta) {
   if (cuenta?.id !== c.id) {
     base?.close();
-    base = abrirBase(path.join(app.getPath("userData"), "datos"), c.id);
+    base = abrirBase(carpetaDatos(), c.id);
   }
   cuenta = c;
   return c;
@@ -57,6 +61,12 @@ async function atenderAuth(metodo: string, ruta: string, cuerpo: unknown) {
   }
   if (metodo === "POST" && ruta === "/auth/registro") {
     return nube.registrarse(validar(esquemas.registro, cuerpo)); // queda sin activar: no abre la cuenta
+  }
+  if (metodo === "POST" && ruta === "/auth/clave") {
+    if (!cuenta) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+    const d = validar(esquemas.cambiarClave, cuerpo);
+    try { return abrirCuenta(await nube.cambiarClave(d.actual, d.nueva)); }
+    catch (err) { if (sinAcceso(err)) cerrarCuenta(); throw err; }
   }
   if (metodo === "POST" && ruta === "/auth/logout") {
     await nube.salir();
@@ -87,6 +97,9 @@ ipcMain.handle("liq:pedir", (e, metodo: unknown, ruta: unknown, cuerpo: unknown)
   if (!deLaApp(e) || typeof metodo !== "string" || typeof ruta !== "string") throw new ErrorHttp(403, "Pedido no permitido.");
   if (ruta.startsWith("/auth/")) return atenderAuth(metodo, ruta, cuerpo);
   if (!base || !cuenta) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+  // Con contraseña temporal no se puede usar nada hasta elegir una nueva (la nube también lo controla).
+  if (cuenta.debeCambiarClave) throw new ErrorHttp(403, "Antes de seguir tenés que elegir una contraseña nueva.");
+  if (metodo === "GET" && ruta === "/copia") return estadoCopia(base);
   if (ruta.startsWith("/admin/")) {
     if (!cuenta.admin) throw new ErrorHttp(403, "Esta sección es solo para administradores.");
     try { return await nube.administrar(metodo, ruta, cuerpo); }
@@ -100,7 +113,8 @@ ipcMain.handle("liq:pedir", (e, metodo: unknown, ruta: unknown, cuerpo: unknown)
 ipcMain.handle("liq:exportar", (e, osId: unknown, query: unknown, formato: unknown) => responder(async () => {
   if (!deLaApp(e) || typeof osId !== "string" || (formato !== "csv" && formato !== "xlsx") ||
       typeof query !== "object" || query === null) throw new ErrorHttp(403, "Pedido no permitido.");
-  if (!base) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+  if (!base || !cuenta) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+  if (cuenta.debeCambiarClave) throw new ErrorHttp(403, "Antes de seguir tenés que elegir una contraseña nueva.");
   const { archivo, contenido } = await armarExportacion(base, osId, query as Record<string, string>, formato);
   const r = await dialog.showSaveDialog(ventana!, {
     title: "Guardar planilla",
@@ -111,6 +125,96 @@ ipcMain.handle("liq:exportar", (e, osId: unknown, query: unknown, formato: unkno
   await writeFile(r.filePath, contenido);
   return { guardado: r.filePath };
 }));
+
+// ---------- Copias de seguridad ----------
+
+/** Cuenta y base abiertas, sin contraseña temporal pendiente. */
+function cuentaLista() {
+  if (!base || !cuenta) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+  if (cuenta.debeCambiarClave) throw new ErrorHttp(403, "Antes de seguir tenés que elegir una contraseña nueva.");
+  return { db: base, c: cuenta };
+}
+
+const FILTRO_COPIA = [{ name: "Copia de seguridad de Liquidación", extensions: [EXTENSION] }];
+const fechaHora = (iso: string) =>
+  new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+ipcMain.handle("liq:copia-guardar", (e) => responder(async () => {
+  if (!deLaApp(e)) throw new ErrorHttp(403, "Pedido no permitido.");
+  const { db, c } = cuentaLista();
+  const hoy = new Date().toISOString().slice(0, 10);
+  const r = await dialog.showSaveDialog(ventana!, {
+    title: "Guardar copia de seguridad",
+    defaultPath: path.join(app.getPath("documents"), `Liquidacion-copia-${hoy}.${EXTENSION}`),
+    filters: FILTRO_COPIA,
+  });
+  if (r.canceled || !r.filePath) return { guardado: null };
+  // La cuenta pudo cambiar mientras el diálogo estaba abierto.
+  if (base !== db || cuenta?.id !== c.id) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+  const destino = r.filePath.toLowerCase().endsWith(`.${EXTENSION}`) ? r.filePath : `${r.filePath}.${EXTENSION}`;
+  const { fecha } = guardarCopia(db, path.join(app.getPath("temp"), "liquidacion"), destino, c);
+  return { guardado: destino, fecha };
+}));
+
+ipcMain.handle("liq:copia-restaurar", (e) => responder(async () => {
+  if (!deLaApp(e)) throw new ErrorHttp(403, "Pedido no permitido.");
+  const { c } = cuentaLista();
+  const r = await dialog.showOpenDialog(ventana!, {
+    title: "Restaurar copia de seguridad",
+    defaultPath: app.getPath("documents"),
+    filters: FILTRO_COPIA,
+    properties: ["openFile"],
+  });
+  const archivo = r.filePaths[0];
+  if (r.canceled || !archivo) return { restaurada: false };
+  if (cuenta?.id !== c.id || !base) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+
+  const info = leerCopia(archivo, cuenta);
+  const actuales = estadoCopia(base).prestaciones;
+  const confirmar = await dialog.showMessageBox(ventana!, {
+    type: "warning",
+    title: "Restaurar copia de seguridad",
+    message: "¿Reemplazar los datos de esta computadora por los de la copia?",
+    detail:
+      `La copia es del ${fechaHora(info.fecha)} y tiene ${info.profesionales} ` +
+      `${info.profesionales === 1 ? "profesional" : "profesionales"} y ${info.prestaciones} ` +
+      `${info.prestaciones === 1 ? "prestación" : "prestaciones"}.\n\n` +
+      `Ahora en esta computadora hay ${actuales} ${actuales === 1 ? "prestación" : "prestaciones"}: ` +
+      "todo lo que se haya cargado después de la copia se va a perder. " +
+      "(Por las dudas, la app guarda aparte una copia de lo que hay ahora.)",
+    buttons: ["Restaurar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (confirmar.response !== 0) return { restaurada: false };
+  if (cuenta?.id !== c.id || !base) throw new ErrorHttp(401, "Tu sesión expiró. Volvé a ingresar.");
+
+  const archivoActual = archivoBase(carpetaDatos(), c.id);
+  base.close();
+  base = null;
+  try {
+    reemplazarBase(archivo, archivoActual, info);
+  } finally {
+    // Pase lo que pase se vuelve a abrir: la copia restaurada, o la base de antes si algo falló.
+    base = abrirBase(carpetaDatos(), c.id);
+  }
+  // La nube lleva la cuenta de profesionales para el límite del plan (la copia ya se verificó contra el límite).
+  try {
+    const actualizada = await nube.informarProfesionales(info.profesionales);
+    if (cuenta?.id === c.id) cuenta = actualizada;
+  }
+  catch (err) {
+    if (sinAcceso(err)) { cerrarCuenta(); throw err; }
+    console.error("No se pudo informar la cantidad de profesionales:", err);
+  }
+  return { restaurada: true, fecha: info.fecha, prestaciones: info.prestaciones };
+}));
+
+// ---------- Actualizaciones ----------
+
+ipcMain.handle("liq:actualizacion-estado", (e) => (deLaApp(e) ? estadoActualizacion() : null));
+ipcMain.handle("liq:actualizacion-instalar", (e) => deLaApp(e) && instalarAhora(cerrarCuenta));
 
 // Cada 10 minutos se confirma con la nube que la cuenta sigue habilitada (por ejemplo, si se dio de baja).
 setInterval(async () => {
@@ -173,6 +277,7 @@ app.whenReady().then(() => {
   if (!DEV_URL) Menu.setApplicationMenu(null);
   nube.cargarSesionGuardada();
   crearVentana();
+  iniciarActualizaciones(() => ventana?.webContents.send("liq:actualizacion", estadoActualizacion()));
 });
 
 app.on("window-all-closed", () => {

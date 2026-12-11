@@ -96,7 +96,23 @@ const MIGRACIONES: string[] = [
   ${triggersAuditoria("aranceles", ["id", "obra_social_id", "tipo", "codigo", "nombre", "monto", "unidad_id", "cantidad"])}
   ${triggersAuditoria("unidades", ["id", "obra_social_id", "nombre", "valor"])}
   `,
+  `
+  -- Datos sueltos de la app para esta cuenta (ej. cuándo se guardó la última copia de seguridad).
+  CREATE TABLE ajustes (
+    clave  TEXT PRIMARY KEY,
+    valor  TEXT NOT NULL
+  );
+  `,
 ];
+
+/** Cuántos cambios de esquema conoce esta versión de la app (una copia hecha con una versión más nueva no se puede abrir). */
+export const VERSION_ESQUEMA = MIGRACIONES.length;
+
+/** Archivo de la base de una cuenta. */
+export function archivoBase(carpeta: string, cuentaId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(cuentaId)) throw new Error("Identificador de cuenta inválido.");
+  return path.join(carpeta, `${cuentaId}.sqlite`);
+}
 
 /** Triggers que copian cada alta, cambio o baja de `tabla` a la auditoría (como JSON). */
 function triggersAuditoria(tabla: string, columnas: string[]) {
@@ -115,9 +131,9 @@ function triggersAuditoria(tabla: string, columnas: string[]) {
 
 /** Abre (o crea) la base de la cuenta y la deja al día. */
 export function abrirBase(carpeta: string, cuentaId: string): Base {
-  if (!/^[0-9a-f-]{36}$/i.test(cuentaId)) throw new Error("Identificador de cuenta inválido.");
+  const archivo = archivoBase(carpeta, cuentaId);
   mkdirSync(carpeta, { recursive: true });
-  const db = new DatabaseSync(path.join(carpeta, `${cuentaId}.sqlite`));
+  const db = new DatabaseSync(archivo);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
 
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

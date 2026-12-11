@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { pool } from "../db.js";
-import { requiereAdmin, SELECT_CUENTA, type Cuenta } from "../auth.js";
+import { cerrarSesionesDe, generarClaveTemporal, hashPassword, requiereAdmin, SELECT_CUENTA, type Cuenta } from "../auth.js";
 import { ErrorHttp, esquemas, noEncontrado, param, validar } from "../validacion.js";
 
 /**
@@ -43,4 +43,18 @@ rutasAdmin.put("/cuentas/:id", async (req, res) => {
   if (!r.rowCount) throw noEncontrado("la cuenta");
   const { rows } = await pool.query<CuentaAdmin>(`${SELECT_ADMIN} WHERE id = $1`, [id]);
   res.json(sinTs(rows[0]!));
+});
+
+/**
+ * Recuperar una cuenta: genera una contraseña temporal y la devuelve UNA sola vez, para pasársela a la persona.
+ * Cierra todas sus sesiones abiertas; al ingresar con la temporal, la app la obliga a elegir una nueva.
+ */
+rutasAdmin.post("/cuentas/:id/clave", async (req, res) => {
+  const id = param(req, "id");
+  if (id === req.cuenta!.id) throw new ErrorHttp(400, "Para cambiar tu propia contraseña usá \"Cambiar contraseña\".");
+  const clave = generarClaveTemporal();
+  const r = await pool.query("UPDATE usuarios SET password_hash = $2, debe_cambiar_clave = true WHERE id = $1", [id, await hashPassword(clave)]);
+  if (!r.rowCount) throw noEncontrado("la cuenta");
+  await cerrarSesionesDe(id);
+  res.json({ clave });
 });

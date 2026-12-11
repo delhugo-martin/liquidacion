@@ -29,7 +29,7 @@ npm run dev        # http://localhost:5180, se recarga solo al guardar
 ## Antes de publicar
 
 - **`src/config.ts`**: número de WhatsApp, email y precios (los actuales, $15.000 y $30.000, son de EJEMPLO). La cantidad de profesionales de cada plan tiene que coincidir con la tabla `planes` de la nube.
-- **Instalador**: copiá `liq-desktop/app/release/Liquidación Setup x.y.z.exe` a `public/descargas/Liquidacion-Setup.exe` (sin espacios ni tildes). Pesa ~120 MB: si el hosting no acepta archivos grandes, subilo a GitHub Releases o a Google Drive y poné esa dirección en `DESCARGA_WINDOWS` de `config.ts`.
+- **Instalador**: lo más simple es enlazar a la última versión publicada en GitHub Releases (ver "Actualizaciones automáticas" en `liq-desktop/README.md`): poné en `DESCARGA_WINDOWS` de `config.ts` la dirección `https://github.com/delhugo-martin/liquidacion-releases/releases/latest`, que siempre muestra la última. Si preferís servirlo desde este sitio, copiá `liq-desktop/app/release/Liquidacion-Setup-x.y.z.exe` a `public/descargas/Liquidacion-Setup.exe` (pesa ~120 MB y hay que reemplazarlo en cada versión).
 - **Términos y privacidad** (`src/paginas/`): completar lo que está entre corchetes y hacerlos revisar por un abogado. Después sacar el recuadro "BORRADOR" de `PaginaLegal` en `Marco.tsx`.
 
 ## Publicarlo

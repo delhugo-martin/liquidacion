@@ -12,6 +12,8 @@ export interface Usuario {
   estado: EstadoCuenta;
   /** Solo en gracia: días que le quedan antes de bloquearse. */
   diasParaBloqueo: number | null;
+  /** Ingresó con una contraseña temporal: tiene que elegir una nueva antes de seguir. */
+  debeCambiarClave: boolean;
 }
 export type EstadoCuenta = "activa" | "gracia" | "pendiente" | "vencida";
 /** Una cuenta, vista desde administración. */
@@ -42,3 +44,9 @@ export interface PrestacionDatos {
 export interface Prestacion extends PrestacionDatos { id: string }
 
 export interface Periodo { desde: string; hasta: string }
+
+/** Copias de seguridad: cuándo fue la última y si hay que recordarla. */
+export interface EstadoCopia { ultimaCopia: string | null; prestaciones: number; recordar: boolean }
+
+/** Versión instalada y, si ya se bajó una más nueva, cuál. */
+export type EstadoActualizacion = { instalada: string } & ({ estado: "nada" } | { estado: "lista"; nueva: string });

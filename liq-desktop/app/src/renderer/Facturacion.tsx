@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CampoFecha } from "./componentes/CampoFecha";
 import { api } from "./api";
-import type { Afiliado, Arancel, Unidad, ObraSocial, Periodo, Prestacion, Profesional, Usuario } from "./tipos";
+import type { EstadoCopia, Afiliado, Arancel, Unidad, ObraSocial, Periodo, Prestacion, Profesional, Usuario } from "./tipos";
 import { avisar, fechaCorta, isoATexto, mensajeDe, pesos } from "./formato";
 import { Profesionales } from "./componentes/Profesionales";
 import { ObrasSociales } from "./componentes/ObrasSociales";
@@ -9,6 +9,8 @@ import { FormPrestacion } from "./componentes/FormPrestacion";
 import { TablaPrestaciones } from "./componentes/TablaPrestaciones";
 import { Aranceles } from "./componentes/Aranceles";
 import { Administracion } from "./componentes/Administracion";
+import { CambiarClave } from "./CambiarClave";
+import { CopiaSeguridad } from "./componentes/CopiaSeguridad";
 
 /** Lee y guarda en el navegador preferencias simples (último profesional, período). */
 const recordar = {
@@ -16,11 +18,20 @@ const recordar = {
   guardar: (k: string, v: string) => { try { localStorage.setItem(`fact.${k}`, v); } catch { /* sin almacenamiento */ } },
 };
 
-export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: () => void }) {
+type Vista = "facturacion" | "admin" | "clave" | "copia";
+
+export function Facturacion({ usuario, onSalir, onCuenta, onDatosReemplazados }: {
+  usuario: Usuario; onSalir: () => void; onCuenta: (u: Usuario) => void;
+  /** Se restauró una copia de seguridad: hay que volver a cargar todo. */
+  onDatosReemplazados: () => void;
+}) {
   const [profesionales, setProfesionales] = useState<Profesional[] | null>(null);
   const [profId, setProfId] = useState(recordar.leer("profesional"));
   const [verProfesionales, setVerProfesionales] = useState(false);
-  const [verAdmin, setVerAdmin] = useState(false);
+  const [vista, setVista] = useState<Vista>("facturacion");
+  const alternar = (v: Vista) => setVista((actual) => (actual === v ? "facturacion" : v));
+  const [copia, setCopia] = useState<EstadoCopia | null>(null);
+  const [copiaPospuesta, setCopiaPospuesta] = useState(false);
 
   const [obras, setObras] = useState<ObraSocial[]>([]);
   const [osId, setOsId] = useState("");
@@ -61,7 +72,16 @@ export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: (
     } catch (err) { avisar(mensajeDe(err)); }
   }, []);
 
-  useEffect(() => { cargarProfesionales(); }, [cargarProfesionales]);
+  const cargarCopia = useCallback(() => { api.estadoCopia().then(setCopia, () => {}); }, []);
+
+  const guardarCopia = async () => {
+    try {
+      const r = await api.guardarCopia();
+      if (r.guardado) { avisar(`Copia guardada en ${r.guardado}`); cargarCopia(); }
+    } catch (err) { avisar(mensajeDe(err)); }
+  };
+
+  useEffect(() => { cargarProfesionales(); cargarCopia(); }, [cargarProfesionales, cargarCopia]);
   useEffect(() => { recordar.guardar("profesional", profId); setEditando(null); cargarObras(profId); }, [profId, cargarObras]);
   useEffect(() => { setEditando(null); cargarDatosOs(osId, periodo); }, [osId, periodo, cargarDatosOs]);
   useEffect(() => { setNombreArchivo(""); }, [osId]);
@@ -127,10 +147,14 @@ export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: (
             Plan {usuario.planNombre} · hasta {usuario.limiteProfesionales} {usuario.limiteProfesionales === 1 ? "profesional" : "profesionales"}
           </span>
           {usuario.admin && (
-            <button className={`btn${verAdmin ? " primario" : ""}`} onClick={() => setVerAdmin((v) => !v)}>
-              {verAdmin ? "Volver a facturación" : "Administrar cuentas"}
+            <button className={`btn${vista === "admin" ? " primario" : ""}`} onClick={() => alternar("admin")}>
+              {vista === "admin" ? "Volver a facturación" : "Administrar cuentas"}
             </button>
           )}
+          <button className={`btn fantasma${vista === "copia" ? " activo" : ""}`} aria-pressed={vista === "copia"}
+            onClick={() => alternar("copia")}>Copia de seguridad</button>
+          <button className={`btn fantasma${vista === "clave" ? " activo" : ""}`} aria-pressed={vista === "clave"}
+            onClick={() => alternar("clave")}>Cambiar contraseña</button>
           <button className="btn fantasma" onClick={onSalir}>Salir</button>
         </div>
       </header>
@@ -145,7 +169,33 @@ export function Facturacion({ usuario, onSalir }: { usuario: Usuario; onSalir: (
         </div>
       )}
 
-      {verAdmin && usuario.admin ? (
+      {vista === "facturacion" && copia?.recordar && !copiaPospuesta && (
+        <div className="cartel-copia" role="status">
+          <p>
+            <strong>
+              {copia.ultimaCopia
+                ? `Hace ${Math.floor((Date.now() - Date.parse(copia.ultimaCopia)) / 86_400_000)} días que no guardás una copia de seguridad.`
+                : "Todavía no guardaste ninguna copia de seguridad."}
+            </strong>{" "}
+            Tus datos están solo en esta computadora: si se rompe, se pierden. Guardá la copia en un pendrive o en Drive.
+          </p>
+          <div className="acciones">
+            <button type="button" className="btn primario" onClick={guardarCopia}>Guardar copia ahora</button>
+            <button type="button" className="btn fantasma" onClick={() => setCopiaPospuesta(true)}>Más tarde</button>
+          </div>
+        </div>
+      )}
+
+      {vista === "copia" ? (
+        <CopiaSeguridad estado={copia} onGuardar={guardarCopia} onRestaurada={onDatosReemplazados} />
+      ) : vista === "clave" ? (
+        <div className="cambiar-clave">
+          <CambiarClave usuario={usuario} onCancelar={() => setVista("facturacion")} onListo={(u) => {
+            onCuenta(u); setVista("facturacion");
+            avisar("Contraseña cambiada. Se cerró la sesión en las otras computadoras.");
+          }} />
+        </div>
+      ) : vista === "admin" && usuario.admin ? (
         <Administracion miId={usuario.id} />
       ) : profesionales === null ? (
         <div className="cargando">Cargando…</div>

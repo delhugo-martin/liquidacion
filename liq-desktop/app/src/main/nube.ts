@@ -19,6 +19,8 @@ export interface Cuenta {
   pagadoHasta: string | null;
   estado: "activa" | "gracia" | "pendiente" | "vencida";
   diasParaBloqueo: number | null;
+  /** Ingresó con una contraseña temporal: tiene que elegir una nueva antes de seguir. */
+  debeCambiarClave: boolean;
 }
 
 /** Código que usa la app para "cuenta bloqueada" (sin activar o con el pago vencido): vuelve al ingreso con el motivo. */
@@ -103,6 +105,11 @@ export class Nube {
     return this.pedir<Cuenta>("GET", "/auth/yo");
   }
 
+  /** Cambia la contraseña (o la temporal por una propia). La nube cierra las sesiones de las otras PCs. */
+  cambiarClave(actual: string, nueva: string): Promise<Cuenta> {
+    return this.pedir<Cuenta>("POST", "/auth/clave", { actual, nueva });
+  }
+
   async salir() {
     if (this.token) await this.pedir("POST", "/auth/logout").catch(() => {});
     this.olvidarSesion();
@@ -110,7 +117,10 @@ export class Nube {
 
   /** Administración de cuentas: se reenvía tal cual a la nube, que verifica que la cuenta sea administradora. */
   administrar(metodo: string, ruta: string, cuerpo?: unknown) {
-    if (!["GET", "PUT"].includes(metodo) || !/^\/admin\/[a-z]+(\/[0-9a-f-]{36})?$/.test(ruta)) {
+    const ok =
+      (["GET", "PUT"].includes(metodo) && /^\/admin\/[a-z]+(\/[0-9a-f-]{36})?$/.test(ruta)) ||
+      (metodo === "POST" && /^\/admin\/cuentas\/[0-9a-f-]{36}\/clave$/.test(ruta));
+    if (!ok) {
       throw new ErrorHttp(404, "Ruta inexistente.");
     }
     return this.pedir<unknown>(metodo, ruta, cuerpo);

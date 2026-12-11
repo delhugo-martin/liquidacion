@@ -24,6 +24,10 @@ export const esquemas = {
     email: z.string().trim().toLowerCase().max(200),
     password: z.string().max(200),
   }),
+  cambiarClave: z.object({
+    actual: z.string().max(200),
+    nueva: z.string().min(10, "La contraseña nueva tiene que tener al menos 10 caracteres.").max(200),
+  }),
   profesional: z.object({
     nombre: mayus(120).pipe(z.string().min(1, "Falta el nombre del profesional.")),
     matricula: texto(40).default(""),

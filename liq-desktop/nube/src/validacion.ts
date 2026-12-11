@@ -22,6 +22,11 @@ export const esquemas = {
     email: z.string().trim().toLowerCase().max(200),
     password: z.string().max(200),
   }),
+  /** Cambiar la contraseña: la actual (o la temporal) y la nueva. */
+  cambiarClave: z.object({
+    actual: z.string().min(1, "Falta la contraseña actual.").max(200),
+    nueva: z.string().min(10, "La contraseña nueva tiene que tener al menos 10 caracteres.").max(200),
+  }).refine((d) => d.actual !== d.nueva, { message: "La contraseña nueva tiene que ser distinta de la actual." }),
   cantidadProfesionales: z.object({
     cantidad: z.number().int().min(0).max(10_000),
   }),

@@ -23,6 +23,8 @@ export interface Cuenta {
   estado: "activa" | "gracia" | "pendiente" | "vencida";
   /** Solo en gracia: cuántos días le quedan antes de bloquearse (7 el primer día de vencida, 1 el último). */
   diasParaBloqueo: number | null;
+  /** Ingresó con una contraseña temporal (la generó un administrador): tiene que elegir una nueva antes de seguir. */
+  debeCambiarClave: boolean;
 }
 
 declare module "express-serve-static-core" {
@@ -45,7 +47,8 @@ export const SELECT_CUENTA = `
               WHEN ${HOY} <= u.pagado_hasta + ${GRACIA} THEN 'gracia'
               ELSE 'vencida' END AS estado,
          CASE WHEN NOT u.admin AND ${HOY} > u.pagado_hasta AND ${HOY} <= u.pagado_hasta + ${GRACIA}
-              THEN (u.pagado_hasta + ${GRACIA} + 1) - ${HOY} END AS "diasParaBloqueo"
+              THEN (u.pagado_hasta + ${GRACIA} + 1) - ${HOY} END AS "diasParaBloqueo",
+         u.debe_cambiar_clave AS "debeCambiarClave"
     FROM usuarios u JOIN planes p ON p.id = u.plan`;
 
 // ---------- Cuentas bloqueadas ----------
@@ -70,6 +73,21 @@ export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const hash = await scryptAsync(password, salt, 64, SCRYPT);
   return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+
+/**
+ * Contraseña temporal para pasarle a quien la olvidó, por WhatsApp o en persona: fácil de dictar
+ * (sin letras que se confunden, como l/1 u O/0) y con 60 bits de azar. Ej.: "k7mq-rx4t-9hwa".
+ */
+export function generarClaveTemporal() {
+  const letras = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = randomBytes(12);
+  let clave = "";
+  for (let i = 0; i < 12; i++) {
+    if (i > 0 && i % 4 === 0) clave += "-";
+    clave += letras[bytes[i]! % letras.length]; // 31 letras: el sesgo de % es despreciable para esto
+  }
+  return clave;
 }
 
 export async function verificarPassword(password: string, guardado: string): Promise<boolean> {
@@ -106,6 +124,15 @@ const tokenDe = (req: Request) => {
   return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
 };
 
+/** Cierra todas las sesiones de una cuenta, salvo (opcionalmente) la del pedido actual. */
+export async function cerrarSesionesDe(usuarioId: string, exceptoReq?: Request) {
+  const token = exceptoReq ? tokenDe(exceptoReq) : "";
+  await pool.query("DELETE FROM sesiones WHERE usuario_id = $1 AND token_hash <> $2", [
+    usuarioId,
+    token ? hashToken(token) : Buffer.alloc(0),
+  ]);
+}
+
 export async function cerrarSesion(req: Request) {
   const token = tokenDe(req);
   if (token) await pool.query("DELETE FROM sesiones WHERE token_hash = $1", [hashToken(token)]);
@@ -124,7 +151,8 @@ export async function cargarCuenta(req: Request, _res: Response, next: NextFunct
   next();
 }
 
-export function requiereSesion(req: Request, res: Response, next: NextFunction) {
+/** Sesión válida y cuenta habilitada. Sirve aunque esté con contraseña temporal (para `yo` y para cambiarla). */
+export function requiereSesionHabilitada(req: Request, res: Response, next: NextFunction) {
   if (!req.cuenta) {
     res.status(401).json({ error: "Tu sesión expiró. Volvé a ingresar." });
     return;
@@ -135,6 +163,17 @@ export function requiereSesion(req: Request, res: Response, next: NextFunction) 
     return;
   }
   next();
+}
+
+/** Además, que no esté usando una contraseña temporal: hasta que elija una nueva no puede hacer nada más. */
+export function requiereSesion(req: Request, res: Response, next: NextFunction) {
+  requiereSesionHabilitada(req, res, () => {
+    if (req.cuenta!.debeCambiarClave) {
+      res.status(403).json({ error: "Antes de seguir tenés que elegir una contraseña nueva." });
+      return;
+    }
+    next();
+  });
 }
 
 export function requiereAdmin(req: Request, res: Response, next: NextFunction) {

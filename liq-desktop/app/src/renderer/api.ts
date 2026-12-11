@@ -1,4 +1,4 @@
-import type { Afiliado, Arancel, CuentaAdmin, ObraSocial, Plan, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
+import type { EstadoActualizacion, EstadoCopia, Afiliado, Arancel, CuentaAdmin, ObraSocial, Plan, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
 
 /** Un arancel con monto fijo, o con cantidad de una unidad. */
 export type DatosArancel = { tipo: Tipo; codigo: string; nombre: string } &
@@ -25,6 +25,11 @@ declare global {
     liq: {
       pedir: (metodo: string, ruta: string, cuerpo?: unknown) => Promise<Respuesta>;
       exportar: (osId: string, query: Record<string, string>, formato: "csv" | "xlsx") => Promise<Respuesta>;
+      guardarCopia: () => Promise<Respuesta>;
+      restaurarCopia: () => Promise<Respuesta>;
+      actualizacion: () => Promise<EstadoActualizacion | null>;
+      instalarActualizacion: () => Promise<boolean>;
+      alActualizar: (fn: (estado: EstadoActualizacion) => void) => void;
       alExpirarSesion: (fn: (mensaje: string) => void) => void;
     };
   }
@@ -57,12 +62,16 @@ export const api = {
   registrarse: (d: { email: string; nombre: string; password: string; aceptaTerminos: boolean }) =>
     pedir<{ pendiente: true }>("POST", "/auth/registro", d),
   salir: () => pedir<void>("POST", "/auth/logout"),
+  /** Cambia la contraseña (también la temporal). Cierra la sesión en las otras PCs. */
+  cambiarClave: (actual: string, nueva: string) => pedir<Usuario>("POST", "/auth/clave", { actual, nueva }),
 
   // Administración (solo cuentas administradoras; lo verifica la nube)
   cuentasAdmin: () => pedir<CuentaAdmin[]>("GET", "/admin/cuentas"),
   planesAdmin: () => pedir<Plan[]>("GET", "/admin/planes"),
   guardarCuentaAdmin: (id: string, d: { plan: string; pagadoHasta: string | null }) =>
     pedir<CuentaAdmin>("PUT", `/admin/cuentas/${id}`, d),
+  /** Genera una contraseña temporal para quien la olvidó. Se muestra una sola vez. */
+  claveTemporalAdmin: (id: string) => pedir<{ clave: string }>("POST", `/admin/cuentas/${id}/clave`),
 
   profesionales: () => pedir<Profesional[]>("GET", "/profesionales"),
   crearProfesional: (d: Omit<Profesional, "id">) => pedir<Profesional>("POST", "/profesionales", d),
@@ -90,6 +99,15 @@ export const api = {
   crearPrestacion: (osId: string, d: PrestacionDatos) => pedir<Prestacion>("POST", `/obras-sociales/${osId}/prestaciones`, d),
   editarPrestacion: (id: string, d: PrestacionDatos) => pedir<Prestacion>("PUT", `/prestaciones/${id}`, d),
   borrarPrestacion: (id: string) => pedir<void>("DELETE", `/prestaciones/${id}`),
+
+  // Copias de seguridad
+  estadoCopia: () => pedir<EstadoCopia>("GET", "/copia"),
+  /** Abre "Guardar como" y guarda la copia. `guardado` es null si se canceló. */
+  guardarCopia: async () =>
+    desenvolver<{ guardado: string | null; fecha?: string }>(await window.liq.guardarCopia(), "/copia"),
+  /** Elige el archivo, pide confirmación y reemplaza los datos de esta PC. */
+  restaurarCopia: async () =>
+    desenvolver<{ restaurada: boolean; fecha?: string; prestaciones?: number }>(await window.liq.restaurarCopia(), "/copia"),
 
   /** Arma la planilla y abre "Guardar como". Devuelve dónde se guardó, o null si se canceló. */
   exportar: async (osId: string, p: Periodo, nombre: string, formato: "xlsx" | "csv") => {

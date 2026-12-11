@@ -37,6 +37,8 @@ export function Administracion({ miId }: { miId: string }) {
   const [filtro, setFiltro] = useState<Filtro>("atender");
   const [buscar, setBuscar] = useState("");
   const [editando, setEditando] = useState<string | null>(null);
+  /** Contraseña temporal recién generada: se muestra una sola vez, hasta que se cierra el cartel. */
+  const [temporal, setTemporal] = useState<{ nombre: string; email: string; clave: string } | null>(null);
 
   const cargar = async () => {
     try {
@@ -69,6 +71,19 @@ export function Administracion({ miId }: { miId: string }) {
     } catch (err) { avisar(mensajeDe(err)); }
   };
 
+  const generarClave = async (c: CuentaAdmin) => {
+    try {
+      const { clave } = await api.claveTemporalAdmin(c.id);
+      setTemporal({ nombre: c.nombre, email: c.email, clave });
+      setEditando(null);
+    } catch (err) { avisar(mensajeDe(err)); }
+  };
+
+  const copiar = async (texto: string) => {
+    try { await navigator.clipboard.writeText(texto); avisar("Copiado"); }
+    catch { avisar("No se pudo copiar: seleccioná el texto y copialo a mano."); }
+  };
+
   return (
     <section className="panel">
       <div className="panel-h">
@@ -89,6 +104,23 @@ export function Administracion({ miId }: { miId: string }) {
         </div>
       </div>
 
+      {temporal && (
+        <div className="clave-temporal" role="status">
+          <div>
+            <div>Contraseña temporal de <strong>{temporal.nombre}</strong> <span className="tenue">({temporal.email})</span>:</div>
+            <div className="clave mono seleccionable">{temporal.clave}</div>
+            <small className="tenue">
+              Pasásela por WhatsApp o en persona. No se vuelve a mostrar: si la perdés, generá otra.
+              Al ingresar con ella, la aplicación le pide elegir una nueva. Sus sesiones abiertas se cerraron.
+            </small>
+          </div>
+          <div className="acciones">
+            <button type="button" className="btn" onClick={() => copiar(temporal.clave)}>Copiar</button>
+            <button type="button" className="btn fantasma" onClick={() => setTemporal(null)}>Listo</button>
+          </div>
+        </div>
+      )}
+
       <div className="tabla-envoltura">
         <table className="ancha">
           <thead>
@@ -106,7 +138,8 @@ export function Administracion({ miId }: { miId: string }) {
               </td></tr>
             ) : visibles.map((c) => editando === c.id ? (
               <FilaEdicion key={c.id} cuenta={c} planes={planes} esYo={c.id === miId}
-                onGuardar={(plan, hasta) => guardar(c, plan, hasta)} onCancelar={() => setEditando(null)} />
+                onGuardar={(plan, hasta) => guardar(c, plan, hasta)} onCancelar={() => setEditando(null)}
+                onClaveTemporal={() => generarClave(c)} />
             ) : (
               <tr key={c.id}>
                 <td className="celda-cuenta">
@@ -144,9 +177,9 @@ export function Administracion({ miId }: { miId: string }) {
   );
 }
 
-function FilaEdicion({ cuenta, planes, esYo, onGuardar, onCancelar }: {
+function FilaEdicion({ cuenta, planes, esYo, onGuardar, onCancelar, onClaveTemporal }: {
   cuenta: CuentaAdmin; planes: Plan[]; esYo: boolean;
-  onGuardar: (plan: string, pagadoHasta: string | null) => void; onCancelar: () => void;
+  onGuardar: (plan: string, pagadoHasta: string | null) => void; onCancelar: () => void; onClaveTemporal: () => void;
 }) {
   const [plan, setPlan] = useState(cuenta.plan);
   // Al activar o registrar un pago se propone +1 mes; al editar una cuenta al día, se deja la fecha que tiene.
@@ -158,6 +191,11 @@ function FilaEdicion({ cuenta, planes, esYo, onGuardar, onCancelar }: {
       <td className="celda-cuenta">
         <div>{cuenta.nombre}</div>
         <div className="tenue">{cuenta.email}</div>
+        {!esYo && (
+          <div className="olvido-clave" title="Para quien olvidó su contraseña: genera una temporal y cierra sus sesiones">
+            <BotonConfirmar texto="Contraseña temporal" confirmar="¿Generar una nueva?" onConfirmar={onClaveTemporal} />
+          </div>
+        )}
       </td>
       <td className="mono">{fechaCorta(cuenta.creado)}</td>
       <td>
