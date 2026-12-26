@@ -30,6 +30,10 @@ async function existe(cli: Cliente, tabla: "profesionales" | "obras_sociales" | 
 
 const COLS_PROF = "id, nombre, matricula, cuit";
 
+/** Deja anotado en la cuenta cuántos profesionales tiene (lo ve el administrador). */
+export const actualizarCantidad = (cli: Cliente, usuarioId: string) =>
+  cli.query("UPDATE usuarios SET profesionales = (SELECT count(*) FROM profesionales) WHERE id = $1", [usuarioId]);
+
 rutasDatos.get("/profesionales", conUsuario(async (_req, cli) => {
   const { rows } = await cli.query(`SELECT ${COLS_PROF} FROM profesionales ORDER BY nombre`);
   return rows;
@@ -37,9 +41,20 @@ rutasDatos.get("/profesionales", conUsuario(async (_req, cli) => {
 
 rutasDatos.post("/profesionales", conUsuario(async (req, cli) => {
   const d = validar(esquemas.profesional, req.body);
-  return unaFila(cli,
+  const cuenta = req.usuario!;
+  // Traba la cuenta hasta el final: dos altas al mismo tiempo no pueden pasarse del límite.
+  await cli.query("SELECT 1 FROM usuarios WHERE id = $1 FOR UPDATE", [cuenta.id]);
+  const { rows: [{ n }] } = await cli.query("SELECT count(*)::int AS n FROM profesionales");
+  if (n >= cuenta.limiteProfesionales) {
+    throw new ErrorHttp(403,
+      `Tu plan ${cuenta.planNombre} permite hasta ${cuenta.limiteProfesionales} ` +
+      `${cuenta.limiteProfesionales === 1 ? "profesional" : "profesionales"}. Para agregar más, cambiá de plan.`);
+  }
+  const nuevo = await unaFila(cli,
     `INSERT INTO profesionales (nombre, matricula, cuit) VALUES ($1, $2, $3) RETURNING ${COLS_PROF}`,
     [d.nombre, d.matricula, d.cuit], "el profesional");
+  await actualizarCantidad(cli, cuenta.id);
+  return nuevo;
 }, 201));
 
 rutasDatos.put("/profesionales/:id", conUsuario(async (req, cli) => {
@@ -51,6 +66,7 @@ rutasDatos.put("/profesionales/:id", conUsuario(async (req, cli) => {
 
 rutasDatos.delete("/profesionales/:id", conUsuario(async (req, cli) => {
   await unaFila(cli, "DELETE FROM profesionales WHERE id = $1 RETURNING id", [param(req, "id")], "el profesional");
+  await actualizarCantidad(cli, req.usuario!.id);
 }));
 
 // ---------- Obras sociales ----------
@@ -189,12 +205,13 @@ function periodo(req: Request) {
   return [p.desde ?? null, p.hasta ?? null] as const;
 }
 
+/** De la más nueva a la más vieja (la exportación tiene su propio orden, del primer día al último). */
 rutasDatos.get("/obras-sociales/:id/prestaciones", conUsuario(async (req, cli) => {
   const osId = param(req, "id");
   const [desde, hasta] = periodo(req);
   await existe(cli, "obras_sociales", osId, "la obra social");
   const { rows } = await cli.query(
-    `SELECT ${COLS_PR} FROM prestaciones WHERE ${FILTRO_PERIODO} ORDER BY fecha, creado`, [osId, desde, hasta]);
+    `SELECT ${COLS_PR} FROM prestaciones WHERE ${FILTRO_PERIODO} ORDER BY fecha DESC, creado DESC`, [osId, desde, hasta]);
   return rows;
 }));
 

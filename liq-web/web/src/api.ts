@@ -1,4 +1,4 @@
-import type { Afiliado, Arancel, ObraSocial, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
+import type { Afiliado, Arancel, CuentaAdmin, EstadoCopia, InfoCopia, ObraSocial, Plan, Unidad, Periodo, Prestacion, PrestacionDatos, Profesional, Tipo, Usuario } from "./tipos";
 
 /** Un arancel con monto fijo, o con cantidad de una unidad. */
 export type DatosArancel = { tipo: Tipo; codigo: string; nombre: string } &
@@ -8,29 +8,42 @@ export class ErrorApi extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-/** Se llama cuando el servidor responde 401 (sesión vencida). App lo usa para volver al ingreso. */
-let alExpirar: () => void = () => {};
-export const onSesionExpirada = (fn: () => void) => { alExpirar = fn; };
+/**
+ * Se llama cuando la sesión deja de servir: venció (401) o la cuenta quedó bloqueada (sin activar o pago vencido).
+ * App lo usa para volver al ingreso mostrando el motivo.
+ */
+let alExpirar: (mensaje: string) => void = () => {};
+export const onSesionExpirada = (fn: (mensaje: string) => void) => { alExpirar = fn; };
+/** Código que se usa acá para "cuenta bloqueada" (el servidor responde 403 con `bloqueada`). */
+export const BLOQUEADA = 423;
 
-async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+/** Hace el pedido y, si algo salió mal, lanza un ErrorApi con el motivo. `cuerpo` puede ser un archivo (Blob) o datos. */
+async function enviar(metodo: string, ruta: string, cuerpo?: unknown): Promise<Response> {
+  const archivo = cuerpo instanceof Blob;
   let res: Response;
   try {
     res = await fetch(`/api${ruta}`, {
       method: metodo,
       credentials: "same-origin",
-      headers: cuerpo !== undefined ? { "Content-Type": "application/json" } : undefined,
-      body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+      headers: cuerpo !== undefined ? { "Content-Type": archivo ? "application/octet-stream" : "application/json" } : undefined,
+      body: archivo ? cuerpo : cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
     });
   } catch {
     throw new ErrorApi(0, "No hay conexión con el servidor. Revisá tu internet.");
   }
-  if (res.status === 204) return undefined as T;
-  const datos = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && !ruta.startsWith("/auth/")) alExpirar();
-    throw new ErrorApi(res.status, datos.error ?? "Ocurrió un error inesperado.");
+    const datos = await res.json().catch(() => ({})) as { error?: string; bloqueada?: boolean };
+    const status = datos.bloqueada ? BLOQUEADA : res.status;
+    const mensaje = datos.error ?? "Ocurrió un error inesperado.";
+    if ((status === 401 || status === BLOQUEADA) && !ruta.startsWith("/auth/")) alExpirar(mensaje);
+    throw new ErrorApi(status, mensaje);
   }
-  return datos as T;
+  return res;
+}
+
+async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  const res = await enviar(metodo, ruta, cuerpo);
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 const qs = (p: Periodo) => {
@@ -44,9 +57,29 @@ const qs = (p: Periodo) => {
 export const api = {
   yo: () => pedir<Usuario>("GET", "/auth/yo"),
   ingresar: (email: string, password: string) => pedir<Usuario>("POST", "/auth/login", { email, password }),
+  /** Crea la cuenta; queda pendiente de activación (no inicia sesión). */
   registrarse: (d: { email: string; nombre: string; password: string; aceptaTerminos: boolean }) =>
-    pedir<Usuario>("POST", "/auth/registro", d),
+    pedir<{ pendiente: true }>("POST", "/auth/registro", d),
   salir: () => pedir<void>("POST", "/auth/logout"),
+  /** Cambia la contraseña (también la temporal). Cierra la sesión en las otras computadoras. */
+  cambiarClave: (actual: string, nueva: string) => pedir<Usuario>("POST", "/auth/clave", { actual, nueva }),
+
+  // Administración (solo cuentas administradoras; lo verifica el servidor)
+  cuentasAdmin: () => pedir<CuentaAdmin[]>("GET", "/admin/cuentas"),
+  planesAdmin: () => pedir<Plan[]>("GET", "/admin/planes"),
+  guardarCuentaAdmin: (id: string, d: { plan: string; pagadoHasta: string | null }) =>
+    pedir<CuentaAdmin>("PUT", `/admin/cuentas/${id}`, d),
+  /** Genera una contraseña temporal para quien la olvidó. Se muestra una sola vez. */
+  claveTemporalAdmin: (id: string) => pedir<{ clave: string }>("POST", `/admin/cuentas/${id}/clave`),
+
+  // Copias de seguridad
+  estadoCopia: () => pedir<EstadoCopia>("GET", "/copia"),
+  /** El archivo .liqcopia con todos los datos de la cuenta. */
+  bajarCopia: async () => (await enviar("POST", "/copia/guardar")).blob(),
+  /** Revisa el archivo elegido sin cambiar nada: dice de qué fecha es y qué tiene. */
+  revisarCopia: (archivo: Blob) => pedir<InfoCopia>("POST", "/copia/revisar", archivo),
+  /** Reemplaza todos los datos de la cuenta por los del archivo. */
+  restaurarCopia: (archivo: Blob) => pedir<InfoCopia>("POST", "/copia/restaurar", archivo),
 
   profesionales: () => pedir<Profesional[]>("GET", "/profesionales"),
   crearProfesional: (d: Omit<Profesional, "id">) => pedir<Profesional>("POST", "/profesionales", d),

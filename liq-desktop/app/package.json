@@ -2,6 +2,7 @@
   "name": "liquidacion-escritorio",
   "productName": "Liquidación",
   "version": "0.1.0",
+  "desktopName": "liquidacion-escritorio.desktop",
   "private": true,
   "description": "Facturación de prestaciones por obra social. Los datos se guardan en la PC.",
   "main": "dist/main/index.cjs",
@@ -53,6 +54,7 @@
     "linux": {
       "target": "AppImage",
       "category": "Office",
+      "syncDesktopName": true,
       "artifactName": "Liquidacion-${version}.${ext}"
     },
     "directories": {

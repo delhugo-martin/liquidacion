@@ -7,6 +7,8 @@ import { existsSync } from "node:fs";
 import { config } from "./config.js";
 import { cargarUsuario, limpiarSesionesPeriodicamente, mismoOrigen, requiereSesion } from "./auth.js";
 import { rutasAuth } from "./rutas/auth.js";
+import { rutasAdmin } from "./rutas/admin.js";
+import { rutasCopia } from "./rutas/copia.js";
 import { rutasDatos } from "./rutas/datos.js";
 import { ErrorHttp } from "./validacion.js";
 
@@ -22,6 +24,8 @@ api.use((_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(
 api.use(mismoOrigen);
 api.use(cargarUsuario);
 api.use("/auth", rutasAuth);
+api.use("/admin", requiereSesion, rutasAdmin);
+api.use("/copia", requiereSesion, rutasCopia);
 api.use(requiereSesion, rutasDatos);
 api.use((_req, res) => { res.status(404).json({ error: "Ruta inexistente." }); });
 app.use("/api", api);
@@ -46,6 +50,10 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   }
   if ((err as { type?: string })?.type === "entity.parse.failed") {
     res.status(400).json({ error: "El pedido no es un JSON válido." });
+    return;
+  }
+  if ((err as { type?: string })?.type === "entity.too.large") {
+    res.status(413).json({ error: "El archivo es demasiado grande." });
     return;
   }
   console.error(err);

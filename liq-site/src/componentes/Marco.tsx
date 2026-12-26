@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Icono } from "./Icono";
 import { LEGALES_REVISADOS } from "../config";
 
 /** Encabezado fijo arriba. En la página de inicio muestra las secciones; en las legales, "Volver al inicio". */
@@ -8,7 +7,7 @@ export function Barra({ inicio = false }: { inicio?: boolean }) {
     <header className="barra">
       <div className="envoltura">
         <a className="marca" href={inicio ? "#" : "index.html"} aria-label="Liquidación, inicio">
-          <span className="logo"><Icono nombre="logo" grosor={2.4} /></span>
+          <img className="logo" src="favicon.svg" alt="" width={38} height={38} />
           Liquidación
         </a>
         {inicio ? (

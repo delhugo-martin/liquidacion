@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type DatosArancel } from "../api";
 import type { Arancel, ObraSocial, Tipo, Unidad } from "../tipos";
-import { avisar, cantidadTexto, leerMonto, mensajeDe, montoEditable, pesos } from "../formato";
+import { avisar, cantidadTexto, leerCantidad, leerMonto, mensajeDe, montoEditable, pesos } from "../formato";
 import { BotonConfirmar } from "./BotonConfirmar";
 import { Unidades } from "./Unidades";
 
@@ -21,7 +21,7 @@ export function Aranceles({ obraSocial, aranceles, unidades, onCambio, onBorrarO
   const [enviando, setEnviando] = useState(false);
 
   const unidad = unidades.find((u) => u.id === unidadId);
-  const numero = leerMonto(valor);
+  const numero = unidad ? leerCantidad(valor) : leerMonto(valor);
   const montoCalculado = unidad && Number.isFinite(numero) && numero > 0 ? Math.round(numero * unidad.valor * 100) / 100 : null;
 
   const limpiar = () => { setEditId(null); setTipo("consulta"); setCodigo(""); setNombre(""); setValor(""); };

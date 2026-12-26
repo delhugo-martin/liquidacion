@@ -1,7 +1,6 @@
 // Íconos de trazo simples, en línea (sin librerías). Todos son decorativos: aria-hidden.
 
 const TRAZOS = {
-  logo: <><path d="M7 4v16h11" /><path d="M11 13l3 3 5-7" /></>,
   descargar: <><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></>,
   calculadora: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 7h6" /><path d="M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01" /></>,
   buscarPersona: <><circle cx="10" cy="8" r="4" /><path d="M3 20c0-3.3 3.1-6 7-6" /><circle cx="17" cy="17" r="3" /><path d="M21 21l-1.8-1.8" /></>,

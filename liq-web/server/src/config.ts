@@ -18,4 +18,8 @@ export const config = {
   proxies: Number(process.env.TRUST_PROXY ?? 0),
   /** Duración de una sesión iniciada. */
   duracionSesionMs: 1000 * 60 * 60 * 12,
+  /** Días que se puede seguir usando la cuenta después de que vence el pago, antes de bloquearse. */
+  diasDeGracia: 7,
+  /** Zona horaria para decidir qué día es "hoy" al comparar con la fecha de pago. */
+  zonaHoraria: "America/Argentina/Buenos_Aires",
 };

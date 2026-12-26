@@ -15,7 +15,7 @@ src/
     ├── Secciones.tsx  Qué hace, Tus datos, Cómo empezar, Planes, Preguntas y Contacto
     └── Icono.tsx      Íconos
 public/
-├── favicon.svg
+├── favicon.svg        Logo LIQ_ (el mismo de la app): pestaña del navegador, barra de arriba y vista de la app
 └── descargas/         Acá va el instalador de Windows
 ```
 

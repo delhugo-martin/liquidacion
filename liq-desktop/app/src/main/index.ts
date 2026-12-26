@@ -240,6 +240,7 @@ function crearVentana() {
     minWidth: 900,
     minHeight: 600,
     title: "Liquidación",
+    icon: path.join(__dirname, "../renderer/icono.png"), // el del instalador está en app/build/
     backgroundColor: "#f6f4f2",
     show: false,
     webPreferences: {

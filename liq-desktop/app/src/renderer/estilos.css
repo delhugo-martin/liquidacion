@@ -124,6 +124,15 @@ td.vacio { padding: 22px 16px; color: var(--tenue); text-align: center; white-sp
 .marca { font-family: var(--f-num); color: var(--tenue); }
 .acciones { display: flex; gap: 2px; justify-content: flex-end; }
 
+/* Búsqueda y orden de las tablas */
+.campo.buscador { flex: 1 1 240px; max-width: 420px; }
+.campo.orden { width: 200px; }
+
+/* Páginas de las tablas */
+.paginacion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--linea); }
+.paginacion .btn { padding: 6px 10px; }
+.paginacion .pagina { font-size: 13px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+
 /* Aranceles */
 .aranceles summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--acento); }
 .grilla-aranceles { display: grid; grid-template-columns: 130px 110px minmax(150px, 1fr) 170px 140px auto; gap: 8px; align-items: end; margin: 12px 0; }

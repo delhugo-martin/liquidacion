@@ -209,11 +209,12 @@ export function periodo(query: Record<string, string>) {
   return [p.desde ?? null, p.hasta ?? null] as const;
 }
 
+/** De la más nueva a la más vieja (la exportación tiene su propio orden, del primer día al último). */
 ruta("GET", "/obras-sociales/:id/prestaciones", (c) => {
   const osId = id(c);
   const [desde, hasta] = periodo(c.query);
   existe(c.db, "obras_sociales", osId, "la obra social");
-  return c.db.prepare(`SELECT ${COLS_PR} FROM prestaciones WHERE ${FILTRO_PERIODO} ORDER BY fecha, creado`).all(osId, desde, hasta);
+  return c.db.prepare(`SELECT ${COLS_PR} FROM prestaciones WHERE ${FILTRO_PERIODO} ORDER BY fecha DESC, creado DESC`).all(osId, desde, hasta);
 });
 
 /** Último nombre, plan y marca usados por cada afiliado (para autocompletar). */

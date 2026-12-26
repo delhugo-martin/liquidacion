@@ -53,8 +53,7 @@ p { margin: 0; text-wrap: pretty; }
 .barra .envoltura { display: flex; align-items: center; gap: 24px; height: 60px; }
 .marca { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--texto); text-decoration: none; letter-spacing: -.01em; }
 .marca:hover { color: var(--texto); }
-.marca .logo { width: 28px; height: 28px; border-radius: 7px; background: var(--acento); color: var(--acento-tinta); display: grid; place-items: center; }
-.marca .logo svg { width: 16px; height: 16px; }
+.marca .logo { width: 38px; height: 38px; flex: none; }
 .barra nav { display: flex; gap: 22px; margin-left: auto; }
 .barra nav a { color: var(--tenue); text-decoration: none; font-size: 15px; font-weight: 500; }
 .barra nav a:hover { color: var(--texto); }
@@ -73,6 +72,7 @@ p { margin: 0; text-wrap: pretty; }
 
 /* Vista de la app (maqueta hecha con HTML, sin imágenes) */
 .ventana { background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; box-shadow: var(--sombra); overflow: hidden; font-size: 13px; line-height: 1.4; }
+.v-app { display: inline-flex; align-items: center; gap: 7px; }
 .ventana .titulo-v { display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 14px; background: var(--superficie-2); border-bottom: 1px solid var(--linea); color: var(--tenue); font-size: 12px; }
 .ventana .controles { display: flex; gap: 2px; }
 .ventana .controles span { width: 28px; height: 18px; display: grid; place-items: center; font-size: 11px; }

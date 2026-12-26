@@ -73,7 +73,7 @@ function VistaApp() {
   return (
     <figure className="ventana" aria-label="Así se ve la aplicación: prestaciones de una obra social con el total a facturar" style={{ margin: 0 }}>
       <div className="titulo-v" aria-hidden="true">
-        <span>Liquidación</span>
+        <span className="v-app"><img src="favicon.svg" alt="" width={18} height={18} />Liquidación</span>
         <span className="controles"><span>—</span><span>▢</span><span>✕</span></span>
       </div>
       <div className="cuerpo" aria-hidden="true">

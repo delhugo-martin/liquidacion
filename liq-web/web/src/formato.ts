@@ -19,10 +19,22 @@ export const textoAFecha = (texto: string) => {
   return `${a}-${m[2]}-${m[1]}`;
 };
 
-/** Acepta "28458", "28.458,00", "28458.5" o "$ 28.458". Devuelve NaN si no es un número. */
+/**
+ * Montos en pesos. Un punto o una coma seguidos de tres cifras son miles: "28458", "28.458" y "28,458" son 28458.
+ * Solo una o dos cifras al final son centavos ("28.458,00", "28458,5"). Devuelve NaN si no se entiende (ej. "28.4580").
+ */
 export const leerMonto = (texto: string) => {
-  let s = texto.replace(/\$|\s/g, "");
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const s = texto.replace(/\$|\s/g, "");
+  if (/^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return Number(s.replace(/[.,]/g, ""));
+  const m = /^(\d+|[1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?:([.,])(\d{1,2}))?$/.exec(s);
+  if (!m || (m[2] && m[2] === m[3])) return NaN;
+  return Number(`${m[1]!.replace(/[.,]/g, "")}.${m[4] ?? "0"}`);
+};
+
+/** Cantidades de unidades (ej. 2,5 UB): acá la coma siempre es decimal. "2,5", "2.5" y "1,125" llevan decimales; "2.000" son dos mil. */
+export const leerCantidad = (texto: string) => {
+  let s = texto.replace(/\s/g, "");
+  if (s.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   return s === "" ? NaN : Number(s);
 };
 
@@ -35,6 +47,9 @@ export const hoy = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+
+/** Para buscar sin que importen mayúsculas ni acentos: "PÉREZ" -> "perez". */
+export const paraBuscar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Avisos breves al pie de la pantalla. */
 export const avisar = (mensaje: string) => window.dispatchEvent(new CustomEvent("aviso", { detail: mensaje }));

@@ -124,6 +124,15 @@ td.vacio { padding: 22px 16px; color: var(--tenue); text-align: center; white-sp
 .marca { font-family: var(--f-num); color: var(--tenue); }
 .acciones { display: flex; gap: 2px; justify-content: flex-end; }
 
+/* Búsqueda y orden de las tablas */
+.campo.buscador { flex: 1 1 240px; max-width: 420px; }
+.campo.orden { width: 200px; }
+
+/* Páginas de las tablas */
+.paginacion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--linea); }
+.paginacion .btn { padding: 6px 10px; }
+.paginacion .pagina { font-size: 13px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+
 /* Aranceles */
 .aranceles summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--acento); }
 .grilla-aranceles { display: grid; grid-template-columns: 130px 110px minmax(150px, 1fr) 170px 140px auto; gap: 8px; align-items: end; margin: 12px 0; }
@@ -165,3 +174,60 @@ td.vacio { padding: 22px 16px; color: var(--tenue); text-align: center; white-sp
 .grilla-unidades { display: grid; grid-template-columns: 140px 160px auto; gap: 8px; align-items: end; margin: 10px 0; justify-content: start; }
 @media (max-width: 720px) { .grilla-unidades { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grilla-unidades .acciones-form { grid-column: 1 / -1; } }
 .campo.formato-archivo { width: 140px; }
+.cuenta .plan { font-size: 12px; color: var(--tenue); }
+
+/* Ingreso: cuenta creada, pendiente de activación */
+.texto-tarjeta { margin: 0; font-size: 14px; line-height: 1.55; }
+
+/* Cartel de pago vencido (semana de gracia) */
+.cartel-pago { padding: 12px 16px; border-radius: 10px; background: var(--alerta-suave); color: var(--texto);
+  border: 1px solid color-mix(in srgb, var(--alerta) 35%, transparent); font-size: 14px; }
+.cartel-pago strong { color: var(--alerta); }
+
+/* Administración de cuentas */
+.barra-admin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.barra-admin .buscar { width: 240px; }
+.segmentado .contador { font: 500 11px var(--f-num); margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  background: var(--superficie-2); color: var(--tenue); }
+.segmentado button[aria-pressed="true"] .contador { background: color-mix(in srgb, var(--acento-tinta) 25%, transparent); color: inherit; }
+.celda-cuenta { white-space: normal; min-width: 220px; }
+.celda-cuenta .tenue { font-size: 12px; }
+.celda-cuenta .pill { margin-left: 8px; vertical-align: 1px; }
+.pill.mal { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
+.pill.neutro { background: var(--superficie-2); color: var(--tenue); }
+td.excedido { color: var(--peligro); font-weight: 600; }
+.editar-pago { display: flex; gap: 8px; align-items: center; }
+.editar-pago .campo-fecha { width: 150px; }
+
+/* Contraseña: olvidada, temporal y cambio */
+.enlace { background: none; border: 0; padding: 2px; color: var(--acento); font: inherit; font-size: 13px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; justify-self: center; align-self: center; }
+.enlace:hover { color: var(--texto); }
+.contacto-lista { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
+.contacto-lista a { color: var(--acento); }
+.seleccionable { user-select: text; }
+.cambiar-clave { display: grid; place-items: center; padding: 24px 0; }
+.clave-temporal { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  margin: 12px 16px; padding: 12px 16px; border-radius: 10px; background: var(--acento-suave);
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, transparent); font-size: 14px; }
+.clave-temporal > div:first-child { display: grid; gap: 4px; max-width: 640px; }
+.clave-temporal .clave { font-size: 22px; font-weight: 600; letter-spacing: .06em; color: var(--texto); }
+.olvido-clave { margin-top: 6px; }
+.olvido-clave .btn { padding: 3px 8px; font-size: 12px; }
+
+/* Copia de seguridad */
+.btn.fantasma.activo { color: var(--texto); background: var(--superficie-2); }
+.copia-cuerpo { padding: 16px 20px 20px; display: grid; gap: 14px; }
+.copia-cuerpo .texto-tarjeta { max-width: 760px; }
+.ultima-copia { margin: 0; font-size: 14px; color: var(--tenue); }
+.ultima-copia strong { color: var(--texto); }
+.copia-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.copia-opcion { display: grid; gap: 8px; align-content: start; justify-items: start; padding: 16px; border: 1px solid var(--linea);
+  border-radius: 10px; }
+.copia-opcion h3 { margin: 0; font-size: 15px; }
+.copia-opcion p { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: var(--tenue); }
+.copia-opcion code { font: 500 12px var(--f-num); }
+.copia-confirmar { display: grid; gap: 10px; padding: 14px 16px; border-radius: 10px; background: var(--alerta-suave);
+  border: 1px solid color-mix(in srgb, var(--alerta) 35%, transparent); font-size: 14px; line-height: 1.5; }
+.copia-confirmar p { margin: 0; max-width: 760px; }
+.copia-confirmar .acciones { justify-content: flex-start; gap: 8px; }
